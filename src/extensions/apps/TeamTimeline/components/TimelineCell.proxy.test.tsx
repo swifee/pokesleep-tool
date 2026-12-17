@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import pokemons from "../../../../data/pokemons";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import SeededRandom from "../simulation/SeededRandom";
 import { processSkillTriggers } from "../simulation/SkillEffectProcessor";

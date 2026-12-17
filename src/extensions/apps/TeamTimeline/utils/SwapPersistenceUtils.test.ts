@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { type PokemonSwap, SWAP_NONE_POKEMON_ID } from "../types/TimeSlotTypes";
 import {
@@ -16,6 +16,7 @@ function createItem(
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName, level }),
 		nickname,
+		"",
 		id,
 	);
 }

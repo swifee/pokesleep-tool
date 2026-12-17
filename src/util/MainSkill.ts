@@ -1,11 +1,9 @@
 import {
+	getDecendants,
 	type IngredientName,
 	type PokemonData,
-	toxelId,
 } from "../data/pokemons";
 import type PokemonIv from "./PokemonIv";
-
-const rioluId = 447;
 
 export type MainSkillName =
 	| "Ingredient Magnet S"
@@ -47,6 +45,9 @@ export type MainSkillName =
 	| "Berry Burst (Draco Meteor)"
 	| "Berry Zone"
 	| "Berry Zone (Psystrike)"
+	| "Cooking Advance S"
+	| "Cooking Advance S (Mystical Fire)"
+	| "Skillful Help S"
 	| "unknown";
 
 export const MainSkillNames: Readonly<MainSkillName[]> = [
@@ -65,8 +66,10 @@ export const MainSkillNames: Readonly<MainSkillName[]> = [
 	"Berry Burst",
 	"Skill Copy",
 	"Ingredient Draw S",
-	"Cooking Assist S",
 	"Berry Zone",
+	"Cooking Assist S",
+	"Cooking Advance S",
+	"Skillful Help S",
 ];
 
 /** Versatile candidates */
@@ -160,7 +163,10 @@ export function getMaxSkillLevel(skill: MainSkillName): 6 | 7 | 8 {
 		skill === "Ingredient Draw S (Super Luck)" ||
 		skill === "Ingredient Draw S (Hyper Cutter)" ||
 		skill === "Cooking Assist S" ||
-		skill === "Cooking Assist S (Bulk Up)"
+		skill === "Cooking Assist S (Bulk Up)" ||
+		skill === "Cooking Advance S" ||
+		skill === "Cooking Advance S (Mystical Fire)" ||
+		skill === "Skillful Help S"
 	) {
 		return 7;
 	}
@@ -222,7 +228,10 @@ export function getSkillValue(
 	if (skill === "Charge Strength M (Bad Dreams)") {
 		return [2640, 3753, 5178, 7149, 9870, 13638, 18515][skillLevel - 1];
 	}
-	if (skill === "Cooking Power-Up S") {
+	if (
+		skill === "Cooking Power-Up S" ||
+		skill === "Cooking Advance S (Mystical Fire)"
+	) {
 		return [7, 10, 12, 17, 22, 27, 31][skillLevel - 1];
 	}
 	if (skill === "Cooking Power-Up S (Minus)") {
@@ -293,6 +302,9 @@ export function getSkillValue(
 	) {
 		return [5, 6, 8, 11, 13, 16, 18][skillLevel - 1];
 	}
+	if (skill === "Skillful Help S") {
+		return [3, 3, 4, 4, 5, 6, 7][skillLevel - 1];
+	}
 
 	// Return 0 for 'Metronome' or 'Skill Copy' since
 	// their value depends on the copied skill.
@@ -347,11 +359,17 @@ export function getSkillSubValue(
 		// Get additional energy restore
 		return [8, 10, 13, 17, 23, 30, 35][skillLevel - 1];
 	}
+	if (skill === "Energizing Cheer S (Nuzzle)") {
+		return skillLevel + 1;
+	}
 	if (skill === "Ingredient Draw S (Super Luck)") {
 		// Amount of Dream Shards (x1)
 		return [500, 720, 1030, 1440, 2000, 2800, 4000][skillLevel - 1];
 	}
-	if (skill === "Cooking Assist S (Bulk Up)") {
+	if (
+		skill === "Cooking Assist S (Bulk Up)" ||
+		skill === "Cooking Advance S (Mystical Fire)"
+	) {
 		return [1, 2, 2, 3, 3, 4, 5][skillLevel - 1];
 	}
 	if (skill === "Versatile") {
@@ -363,6 +381,9 @@ export function getSkillSubValue(
 	}
 	if (skill === "Berry Zone (Psystrike)") {
 		return [0.6, 0.8, 1, 1.2, 1.6, 2][skillLevel - 1];
+	}
+	if (skill === "Skillful Help S") {
+		return [1, 2, 2, 3, 4, 5, 6][skillLevel - 1];
 	}
 	throw new Error(`This skill doesn’t have a sub-value: ${skill}`);
 }
@@ -744,6 +765,8 @@ export function getSkillRandomRange(
  *
  * @param pokemon The Pokémon data to compare.
  * @param match The string to match against the skill name.
+ * @param evolved If `true`, match against the skills of the final evolutions.
+ * @param iv The Pokémon IV (used for Mew's versatile skill and Toxel's form).
  * @returns `true` if the skill name starts with the match string.
  */
 export function matchMainSkillName(
@@ -752,29 +775,51 @@ export function matchMainSkillName(
 	evolved?: boolean,
 	iv?: PokemonIv,
 ): boolean {
-	let name: MainSkillName = pokemon.skill;
+	return getTargetMainSkillNames(pokemon, evolved, iv).some((name) =>
+		matchSkillName(name, match),
+	);
+}
 
-	// Special case: Mew matches the versatileSkill
+/**
+ * Returns the main skill names to be matched for the given Pokémon.
+ *
+ * If `evolved` is `true`, this follows `PokemonStrength.changePokemonIv`:
+ * if the Pokémon is already fully evolved or cannot evolve, its own skill
+ * is used. Otherwise the skills of all final evolutions are used.
+ *
+ * Mew's "Versatile" is replaced with `iv.versatileSkill`, or with all
+ * `VersatileCandidates` when `iv` is not given.
+ */
+function getTargetMainSkillNames(
+	pokemon: PokemonData,
+	evolved?: boolean,
+	iv?: PokemonIv,
+): Readonly<MainSkillName[]> {
 	if (pokemon.skill === "Versatile") {
-		// Matches all VersatileCandidates
-		if (iv === undefined) {
-			return VersatileCandidates.some((x) => x.startsWith(match));
+		return iv === undefined ? VersatileCandidates : [iv.versatileSkill];
+	}
+
+	let targets: PokemonData[] = [pokemon];
+	if (evolved) {
+		const decendants =
+			iv !== undefined && iv.pokemon.id === pokemon.id
+				? iv.decendants
+				: getDecendants(pokemon);
+		if (decendants.length > 0 && !decendants.some((x) => x.id === pokemon.id)) {
+			targets = decendants;
 		}
-		name = iv.versatileSkill;
 	}
 
-	// Special case: Toxel's main skill changes upon evolution
-	if (evolved && pokemon.id === toxelId && iv !== undefined) {
-		name = iv.nature.isAmped
-			? "Ingredient Magnet S (Plus)"
-			: "Cooking Power-Up S (Minus)";
-	}
+	return targets.map((target) => {
+		return target.skill;
+	});
+}
 
-	// Special case: Riolu matches upon evolution
-	if (evolved && pokemon.id === rioluId) {
-		name = "Dream Shard Magnet S (Aura Sphere)";
-	}
-
+/**
+ * Checks if a given `match` string matches the skill `name` or
+ * satisfies a special-case equivalence.
+ */
+function matchSkillName(name: MainSkillName, match: string): boolean {
 	// `name` should start with `match`
 	// (ex) `Charge Strength S (Stockpile)` matches `Charge Strength S`
 	if (name.startsWith(match)) {
@@ -805,6 +850,13 @@ export function matchMainSkillName(
 	// Treat "Bulk Up" as matching "Tasty Chance S" and "Ingredient Magnet S"
 	if (name === "Cooking Assist S (Bulk Up)") {
 		if (match === "Tasty Chance S" || match === "Ingredient Magnet S") {
+			return true;
+		}
+	}
+
+	// Treat "Cooking Advance S" as matching "Cooking Power-Up S" and "Tasty Chance S"
+	if (name === "Cooking Advance S (Mystical Fire)") {
+		if (match === "Cooking Power-Up S" || match === "Tasty Chance S") {
 			return true;
 		}
 	}

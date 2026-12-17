@@ -1,29 +1,55 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, test } from "vitest";
 import i18n, { loadLanguage } from "../../i18n";
-import PokemonBox, { PokemonBoxItem } from "../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../util/Box/PokemonBox";
 import PokemonIv from "../../util/PokemonIv";
 import { loadStrengthParameter } from "../../util/PokemonStrength";
+import {
+	createInitialTeams,
+	TEAM_COUNT,
+	type TeamMemberSlot,
+} from "../../util/Team/Team";
 import type IvState from "./IvState";
-import type { IvAction } from "./IvState";
-import { ivStateReducer, normalizeState } from "./IvState";
+import {
+	defaultBoxDrawerPosition,
+	getInitialIvState,
+	type IvAction,
+	ivStateReducer,
+	normalizeState,
+} from "./IvState";
 
 function createBaseState(): IvState {
 	return {
 		tabIndex: 0,
 		lowerTabIndex: 0,
+		boxDrawerPosition: defaultBoxDrawerPosition,
 		pokemonIv: new PokemonIv({ pokemonName: "Venusaur" }),
 		parameter: loadStrengthParameter(),
 		box: new PokemonBox(),
+		boxStatus: "ready",
+		boxReloadCount: 0,
 		selectedItemId: -1,
 		energyDialogOpen: false,
-		boxItemDialogOpen: false,
-		boxItemDialogKey: "",
-		boxItemDialogIsEdit: false,
 		boxExportDialogOpen: false,
 		boxImportDialogOpen: false,
 		boxDeleteAllDialogOpen: false,
 		alertMessage: "",
-		teamMembers: [undefined, undefined, undefined, undefined, undefined],
+		teams: createInitialTeams(),
+		teamIndex: 0,
+	};
+}
+
+/** Return a new state whose team at `teamIndex` has the given members. */
+function withMembers(
+	state: IvState,
+	teamIndex: number,
+	members: (TeamMemberSlot | undefined)[],
+): IvState {
+	return {
+		...state,
+		teams: state.teams.map((team, i) =>
+			i === teamIndex ? { ...team, members } : team,
+		),
 	};
 }
 
@@ -141,11 +167,27 @@ describe("normalizeState", () => {
 	describe("BerryBurstTeam species count handling", () => {
 		test("should count up species from 1 to 2 for Lunar Blessing Pokemon", () => {
 			const state = { ...baseState };
-			// Cresselia has "Energy for Everyone S (Lunar Blessing)" skill
 			state.pokemonIv = new PokemonIv({ pokemonName: "Cresselia" });
 			state.parameter.berryBurstTeam.auto = false;
 			state.parameter.berryBurstTeam.members = [
 				{ type: "psychic", level: 50 },
+				{ type: "ghost", level: 50 },
+				{ type: "ghost", level: 50 },
+				{ type: "ghost", level: 50 },
+			];
+			state.parameter.berryBurstTeam.species = 1;
+
+			const newState = normalizeState(state);
+
+			expect(newState.parameter.berryBurstTeam.species).toBe(2);
+		});
+
+		test("should count up species from 1 to 2 for Draco Meteor Pokemon", () => {
+			const state = { ...baseState };
+			state.pokemonIv = new PokemonIv({ pokemonName: "Latios" });
+			state.parameter.berryBurstTeam.auto = false;
+			state.parameter.berryBurstTeam.members = [
+				{ type: "dragon", level: 50 },
 				{ type: "ghost", level: 50 },
 				{ type: "ghost", level: 50 },
 				{ type: "ghost", level: 50 },
@@ -248,7 +290,7 @@ describe("ivStateReducer", () => {
 				pokemonName: "Venusaur",
 				skillLevel: 1,
 			});
-			const itemId = box.add(iv);
+			const itemId = box.add(new PokemonBoxItem(iv));
 
 			const pokemonIv = new PokemonIv({
 				pokemonName: "Venusaur",
@@ -285,7 +327,7 @@ describe("ivStateReducer", () => {
 				skillLevel: 0, // Will be normalized
 			});
 
-			const item = new PokemonBoxItem(iv, "MyBlastoise", -1);
+			const item = new PokemonBoxItem(iv, "MyBlastoise", undefined, -1);
 
 			const action: IvAction = {
 				type: "addOrEditDone",
@@ -303,7 +345,7 @@ describe("ivStateReducer", () => {
 		test("should normalize state when editing existing item", () => {
 			const box = new PokemonBox();
 			const originalIv = new PokemonIv({ pokemonName: "Raichu" });
-			const itemId = box.add(originalIv);
+			const itemId = box.add(new PokemonBoxItem(originalIv));
 
 			const state = { ...baseState, box, selectedItemId: itemId };
 
@@ -312,7 +354,12 @@ describe("ivStateReducer", () => {
 				skillLevel: 0, // Will be normalized
 			});
 
-			const item = new PokemonBoxItem(editedIv, "EditedPikachu", itemId);
+			const item = new PokemonBoxItem(
+				editedIv,
+				"EditedPikachu",
+				undefined,
+				itemId,
+			);
 
 			const action: IvAction = {
 				type: "addOrEditDone",
@@ -334,7 +381,7 @@ describe("ivStateReducer", () => {
 				pokemonName: "Raichu",
 				skillLevel: 0, // Will be normalized
 			});
-			const itemId = box.add(iv);
+			const itemId = box.add(new PokemonBoxItem(iv));
 
 			const state = { ...baseState, box };
 
@@ -370,7 +417,7 @@ describe("ivStateReducer", () => {
 				pokemonName: "Pikachu",
 				level: 25,
 			});
-			const itemId = box.add(originalIv, "MyPikachu");
+			const itemId = box.add(new PokemonBoxItem(originalIv, "MyPikachu"));
 
 			const updatedIv = new PokemonIv({
 				pokemonName: "Pikachu",
@@ -399,7 +446,7 @@ describe("ivStateReducer", () => {
 		test("should handle item without nickname", () => {
 			const box = new PokemonBox();
 			const originalIv = new PokemonIv({ pokemonName: "Venusaur" });
-			const itemId = box.add(originalIv); // No nickname
+			const itemId = box.add(new PokemonBoxItem(originalIv)); // No nickname
 
 			const updatedIv = new PokemonIv({
 				pokemonName: "Venusaur",
@@ -425,7 +472,7 @@ describe("ivStateReducer", () => {
 			await i18n.changeLanguage("en");
 			const box = new PokemonBox();
 			const originalIv = new PokemonIv({ pokemonName: "Pikachu" });
-			const itemId = box.add(originalIv, "Pikachu");
+			const itemId = box.add(new PokemonBoxItem(originalIv, "Pikachu"));
 
 			const updatedIv = new PokemonIv({
 				pokemonName: "Pikachu",
@@ -451,7 +498,7 @@ describe("ivStateReducer", () => {
 			await i18n.changeLanguage("ja");
 			const box = new PokemonBox();
 			const originalIv = new PokemonIv({ pokemonName: "Pikachu" });
-			const itemId = box.add(originalIv, "ピカチュウ");
+			const itemId = box.add(new PokemonBoxItem(originalIv, "ピカチュウ"));
 
 			const updatedIv = new PokemonIv({
 				pokemonName: "Pikachu",
@@ -473,65 +520,107 @@ describe("ivStateReducer", () => {
 		});
 	});
 
+	describe("setTeamIndex action", () => {
+		test("should change the selected team", () => {
+			const newState = ivStateReducer(baseState, {
+				type: "setTeamIndex",
+				payload: { teamIndex: 1 },
+			});
+
+			expect(newState.teamIndex).toBe(1);
+		});
+
+		test("should ignore out-of-range index", () => {
+			const newState = ivStateReducer(baseState, {
+				type: "setTeamIndex",
+				payload: { teamIndex: TEAM_COUNT },
+			});
+
+			expect(newState).toBe(baseState);
+		});
+	});
+
 	describe("setTeamMember action", () => {
 		test("should wrap item into an enabled slot", () => {
 			const item = new PokemonBoxItem(
 				new PokemonIv({ pokemonName: "Raichu" }),
 				"MyRaichu",
+				undefined,
 				-1,
 			);
 			const action: IvAction = {
 				type: "setTeamMember",
-				payload: { index: 2, item },
+				payload: { teamIndex: 0, index: 2, item },
 			};
 
 			const newState = ivStateReducer(baseState, action);
 
-			expect(newState.teamMembers[2]).toEqual({ item, enabled: true });
-			expect(newState.teamMembers[0]).toBeUndefined();
+			expect(newState.teams[0].members[2]).toEqual({
+				item,
+				enabled: true,
+				sneakySnacking: false,
+			});
+			expect(newState.teams[0].members[0]).toBeUndefined();
+		});
+
+		test("should update the specified team only", () => {
+			const item = new PokemonBoxItem(new PokemonIv({ pokemonName: "Raichu" }));
+			const action: IvAction = {
+				type: "setTeamMember",
+				payload: { teamIndex: 1, index: 0, item },
+			};
+
+			const newState = ivStateReducer(baseState, action);
+
+			expect(newState.teams[1].members[0]?.item).toBe(item);
+			expect(newState.teams[0]).toBe(baseState.teams[0]);
+			expect(newState.teams[2]).toBe(baseState.teams[2]);
 		});
 
 		test("should clear the slot when item is undefined", () => {
 			const item = new PokemonBoxItem(new PokemonIv({ pokemonName: "Raichu" }));
-			const state = {
-				...baseState,
-				teamMembers: baseState.teamMembers.map((x, i) =>
-					i === 1 ? { item, enabled: true } : x,
+			const state = withMembers(
+				baseState,
+				0,
+				baseState.teams[0].members.map((x, i) =>
+					i === 1 ? { item, enabled: true, sneakySnacking: false } : x,
 				),
-			};
+			);
 			const action: IvAction = {
 				type: "setTeamMember",
-				payload: { index: 1, item: undefined },
+				payload: { teamIndex: 0, index: 1, item: undefined },
 			};
 
 			const newState = ivStateReducer(state, action);
 
-			expect(newState.teamMembers[1]).toBeUndefined();
+			expect(newState.teams[0].members[1]).toBeUndefined();
 		});
 
-		test("should keep the disabled state when replacing the pokemon", () => {
+		test("should keep the disabled and sneakySnacking state when replacing the pokemon", () => {
 			const oldItem = new PokemonBoxItem(
 				new PokemonIv({ pokemonName: "Raichu" }),
 			);
 			const newItem = new PokemonBoxItem(
 				new PokemonIv({ pokemonName: "Pikachu" }),
 			);
-			const state = {
-				...baseState,
-				teamMembers: baseState.teamMembers.map((x, i) =>
-					i === 0 ? { item: oldItem, enabled: false } : x,
+			const state = withMembers(
+				baseState,
+				0,
+				baseState.teams[0].members.map((x, i) =>
+					i === 0 ? { item: oldItem, enabled: false, sneakySnacking: true } : x,
 				),
-			};
+			);
 			const action: IvAction = {
 				type: "setTeamMember",
-				payload: { index: 0, item: newItem },
+				payload: { teamIndex: 0, index: 0, item: newItem },
 			};
 
 			const newState = ivStateReducer(state, action);
 
-			expect(newState.teamMembers[0]).toEqual({
+			expect(newState.teams[0].members[0]).toEqual({
 				item: newItem,
 				enabled: false,
+				sneakySnacking: true,
 			});
 		});
 	});
@@ -544,34 +633,331 @@ describe("ivStateReducer", () => {
 			const item1 = new PokemonBoxItem(
 				new PokemonIv({ pokemonName: "Pikachu" }),
 			);
-			const state = {
-				...baseState,
-				teamMembers: baseState.teamMembers.map((x, i) => {
-					if (i === 0) return { item: item0, enabled: true };
-					if (i === 1) return { item: item1, enabled: true };
+			const state = withMembers(
+				baseState,
+				0,
+				baseState.teams[0].members.map((x, i) => {
+					if (i === 0)
+						return { item: item0, enabled: true, sneakySnacking: false };
+					if (i === 1)
+						return { item: item1, enabled: true, sneakySnacking: false };
 					return x;
 				}),
-			};
+			);
 			const action: IvAction = {
 				type: "setTeamMemberEnabled",
-				payload: { index: 0, enabled: false },
+				payload: { teamIndex: 0, index: 0, enabled: false },
 			};
 
 			const newState = ivStateReducer(state, action);
 
-			expect(newState.teamMembers[0]).toEqual({ item: item0, enabled: false });
-			expect(newState.teamMembers[1]).toEqual({ item: item1, enabled: true });
+			expect(newState.teams[0].members[0]).toEqual({
+				item: item0,
+				enabled: false,
+				sneakySnacking: false,
+			});
+			expect(newState.teams[0].members[1]).toEqual({
+				item: item1,
+				enabled: true,
+				sneakySnacking: false,
+			});
 		});
 
 		test("should not change state when the slot is empty", () => {
 			const action: IvAction = {
 				type: "setTeamMemberEnabled",
-				payload: { index: 3, enabled: false },
+				payload: { teamIndex: 0, index: 3, enabled: false },
 			};
 
 			const newState = ivStateReducer(baseState, action);
 
-			expect(newState.teamMembers[3]).toBeUndefined();
+			expect(newState.teams[0].members[3]).toBeUndefined();
 		});
+	});
+
+	describe("setTeamMemberSneakySnacking action", () => {
+		test("should toggle the sneakySnacking flag of the target slot only", () => {
+			const item0 = new PokemonBoxItem(
+				new PokemonIv({ pokemonName: "Raichu" }),
+			);
+			const item1 = new PokemonBoxItem(
+				new PokemonIv({ pokemonName: "Pikachu" }),
+			);
+			const state = withMembers(
+				baseState,
+				0,
+				baseState.teams[0].members.map((x, i) => {
+					if (i === 0)
+						return { item: item0, enabled: true, sneakySnacking: false };
+					if (i === 1)
+						return { item: item1, enabled: true, sneakySnacking: false };
+					return x;
+				}),
+			);
+			const action: IvAction = {
+				type: "setTeamMemberSneakySnacking",
+				payload: { teamIndex: 0, index: 0, sneakySnacking: true },
+			};
+
+			const newState = ivStateReducer(state, action);
+
+			expect(newState.teams[0].members[0]).toEqual({
+				item: item0,
+				enabled: true,
+				sneakySnacking: true,
+			});
+			expect(newState.teams[0].members[1]).toEqual({
+				item: item1,
+				enabled: true,
+				sneakySnacking: false,
+			});
+		});
+
+		test("should not change state when the slot is empty", () => {
+			const action: IvAction = {
+				type: "setTeamMemberSneakySnacking",
+				payload: { teamIndex: 0, index: 3, sneakySnacking: true },
+			};
+
+			const newState = ivStateReducer(baseState, action);
+
+			expect(newState.teams[0].members[3]).toBeUndefined();
+		});
+	});
+});
+
+describe("ivStateReducer box loading", () => {
+	let baseState: IvState;
+
+	beforeEach(() => {
+		baseState = createBaseState();
+		localStorage.removeItem("PstIvState");
+	});
+
+	test("boxLoading clears the box", () => {
+		const box = new PokemonBox();
+		const itemId = box.add(
+			new PokemonBoxItem(new PokemonIv({ pokemonName: "Pikachu" })),
+		);
+		const state = { ...baseState, box, selectedItemId: itemId };
+
+		const newState = ivStateReducer(state, { type: "boxLoading" });
+		expect(newState.boxStatus).toBe("loading");
+		expect(newState.box.items).toEqual([]);
+		expect(newState.selectedItemId).toBe(-1);
+	});
+
+	test("dup adds a copy with a new ID", () => {
+		const box = new PokemonBox();
+		const itemId = box.add(
+			new PokemonBoxItem(new PokemonIv({ pokemonName: "Pikachu" }), "nick"),
+		);
+		const state = { ...baseState, box };
+
+		const newState = ivStateReducer(state, {
+			type: "dup",
+			payload: { id: itemId },
+		});
+		expect(newState.box.items.length).toBe(2);
+		const [original, copy] = newState.box.items;
+		expect(copy.id).not.toBe(original.id);
+		expect(newState.selectedItemId).toBe(copy.id);
+		expect(copy.iv).not.toBe(original.iv);
+		expect(copy.serialize()).toBe(original.serialize());
+	});
+
+	test("reloadBox increments the reload count", () => {
+		const newState = ivStateReducer(baseState, { type: "reloadBox" });
+		expect(newState.boxReloadCount).toBe(1);
+	});
+
+	test("reloadBox is allowed while loading", () => {
+		const state: IvState = { ...baseState, boxStatus: "loading" };
+		const newState = ivStateReducer(state, { type: "reloadBox" });
+		expect(newState.boxReloadCount).toBe(1);
+	});
+
+	test("boxLoaded sets the items and restores the selection", () => {
+		const iv = new PokemonIv({ pokemonName: "Pikachu" });
+		localStorage.setItem(
+			"PstIvState",
+			JSON.stringify({ selectedIv: iv.serialize() }),
+		);
+		const items = [
+			new PokemonBoxItem(new PokemonIv({ pokemonName: "Raichu" })),
+			new PokemonBoxItem(iv),
+		];
+		const state = {
+			...baseState,
+			pokemonIv: iv,
+			boxStatus: "loading" as const,
+		};
+
+		const newState = ivStateReducer(state, {
+			type: "boxLoaded",
+			payload: { items },
+		});
+		expect(newState.boxStatus).toBe("ready");
+		expect(newState.box.items).toBe(items);
+		expect(newState.selectedItemId).toBe(items[1].id);
+	});
+
+	test("ignores box changes while loading", () => {
+		const state = { ...baseState, boxStatus: "loading" as const };
+		const newState = ivStateReducer(state, {
+			type: "addThis",
+			payload: { iv: new PokemonIv({ pokemonName: "Pikachu" }) },
+		});
+		expect(newState).toBe(state);
+	});
+
+	test("boxLoadFailed sets the error status and shows an alert", () => {
+		const state = { ...baseState, boxStatus: "loading" as const };
+		const newState = ivStateReducer(state, { type: "boxLoadFailed" });
+		expect(newState.boxStatus).toBe("error");
+		expect(newState.alertMessage).toBe("failed to load box");
+	});
+
+	test("ignores box changes after a load failure", () => {
+		const state = { ...baseState, boxStatus: "error" as const };
+		const newState = ivStateReducer(state, {
+			type: "addThis",
+			payload: { iv: new PokemonIv({ pokemonName: "Pikachu" }) },
+		});
+		expect(newState).toBe(state);
+	});
+
+	test("importItems adds items up to the max count", () => {
+		const box = new PokemonBox();
+		for (let i = 0; i < PokemonBox.maxEntryCount - 1; i++) {
+			box.add(new PokemonBoxItem(new PokemonIv({ pokemonName: "Pikachu" })));
+		}
+		const state = { ...baseState, box };
+
+		const newState = ivStateReducer(state, {
+			type: "importItems",
+			payload: {
+				entries: [
+					new PokemonBoxItem(new PokemonIv({ pokemonName: "Raichu" }), "a"),
+					new PokemonBoxItem(new PokemonIv({ pokemonName: "Raichu" }), "b"),
+				],
+			},
+		});
+		expect(newState.box).not.toBe(state.box);
+		expect(newState.box.items.length).toBe(PokemonBox.maxEntryCount);
+		expect(newState.box.items.at(-1)?.nickname).toBe("a");
+	});
+
+	test("removeAllItems clears the box", () => {
+		const box = new PokemonBox();
+		const itemId = box.add(
+			new PokemonBoxItem(new PokemonIv({ pokemonName: "Pikachu" })),
+		);
+		const state = { ...baseState, box, selectedItemId: itemId };
+
+		const newState = ivStateReducer(state, { type: "removeAllItems" });
+		expect(newState.box).not.toBe(state.box);
+		expect(newState.box.items).toEqual([]);
+		expect(newState.selectedItemId).toBe(-1);
+	});
+});
+
+describe("ivStateReducer changeBoxDrawerPosition", () => {
+	beforeEach(() => {
+		localStorage.removeItem("PstIvState");
+	});
+
+	test("defaults to the half height", () => {
+		expect(getInitialIvState().boxDrawerPosition).toEqual({
+			full: false,
+			height: null,
+		});
+	});
+
+	test("saves the position and restores it", () => {
+		const position = { full: true, height: 400 };
+		const newState = ivStateReducer(createBaseState(), {
+			type: "changeBoxDrawerPosition",
+			payload: { position },
+		});
+		expect(newState.boxDrawerPosition).toEqual(position);
+		expect(getInitialIvState().boxDrawerPosition).toEqual(position);
+	});
+
+	test("ignores invalid values in the cache", () => {
+		localStorage.setItem(
+			"PstIvState",
+			JSON.stringify({ boxDrawerFull: "yes", boxDrawerHeight: -1 }),
+		);
+		expect(getInitialIvState().boxDrawerPosition).toEqual({
+			full: false,
+			height: null,
+		});
+	});
+});
+describe("clearTeamMembers action", () => {
+	test("clears all the members of the specified team only", () => {
+		const item = new PokemonBoxItem(new PokemonIv({ pokemonName: "Raichu" }));
+		const slot = { item, enabled: true, sneakySnacking: false };
+		let state = createBaseState();
+		state = withMembers(state, 0, [slot, slot, undefined, slot, slot]);
+		state = withMembers(state, 1, [
+			slot,
+			undefined,
+			undefined,
+			undefined,
+			slot,
+		]);
+
+		const newState = ivStateReducer(state, {
+			type: "clearTeamMembers",
+			payload: { teamIndex: 0 },
+		});
+
+		expect(newState.teams[0].members).toEqual(createInitialTeams()[0].members);
+		expect(newState.teams[1]).toBe(state.teams[1]);
+	});
+});
+
+describe("team persistence", () => {
+	beforeEach(() => {
+		localStorage.removeItem("PstIvTeams");
+	});
+
+	test("saves the team changes and restores them in the initial state", () => {
+		let state = createBaseState();
+		state = ivStateReducer(state, {
+			type: "setTeamMember",
+			payload: {
+				teamIndex: 1,
+				index: 2,
+				item: new PokemonBoxItem(
+					new PokemonIv({ pokemonName: "Raichu" }),
+					"nick",
+				),
+			},
+		});
+		state = ivStateReducer(state, {
+			type: "setTeamMemberSneakySnacking",
+			payload: { teamIndex: 1, index: 2, sneakySnacking: true },
+		});
+		state = ivStateReducer(state, {
+			type: "setTeamMemberEnabled",
+			payload: { teamIndex: 1, index: 2, enabled: false },
+		});
+		state = ivStateReducer(state, {
+			type: "setTeamIndex",
+			payload: { teamIndex: 1 },
+		});
+
+		const restored = getInitialIvState();
+		expect(restored.teamIndex).toBe(1);
+		const slot = restored.teams[1].members[2];
+		expect(slot?.item.serialize()).toBe(
+			state.teams[1].members[2]?.item.serialize(),
+		);
+		expect(slot?.item.nickname).toBe("nick");
+		expect(slot?.enabled).toBe(false);
+		expect(slot?.sneakySnacking).toBe(true);
 	});
 });

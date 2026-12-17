@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
-import PokemonBox from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
+import PokemonBox from "../../../../util/Box/PokemonBox";
 import type {
 	NoCollectCellSetting,
 	PokemonSwap,

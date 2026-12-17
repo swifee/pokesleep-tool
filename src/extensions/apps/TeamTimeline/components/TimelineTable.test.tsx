@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import type { CookingEventResult } from "../types/CookingTypes";
 import type {
@@ -177,6 +177,7 @@ const EMPTY_RESULT: SimulationResult = {
 const HEADER_TEST_POKEMON: PokemonBoxItem = new PokemonBoxItem(
 	new PokemonIv({ pokemonName: "Shuckle", level: 50 }),
 	"ツボツボ",
+	"",
 	1,
 );
 
@@ -836,7 +837,7 @@ describe("TimelineTable", () => {
 
 describe("TimelineTable special Pokémon conflict", () => {
 	const createItem = (pokemonName: string, id: number): PokemonBoxItem =>
-		new PokemonBoxItem(new PokemonIv({ pokemonName, level: 30 }), "", id);
+		new PokemonBoxItem(new PokemonIv({ pokemonName, level: 30 }), "", "", id);
 
 	it("passes the conflicting team indexes to the rows where two special Pokémon overlap", () => {
 		const mewtwo = createItem("Mewtwo", 1);

@@ -13,6 +13,7 @@ import type { IngredientName } from "../../data/pokemons";
 import type { MainSkillName } from "../../util/MainSkill";
 import BerryZoneIcon from "../Resources/BerryZoneIcon";
 import CandyIcon from "../Resources/CandyIcon";
+import CookingAdvanceIcon from "../Resources/CookingAdvanceIcon";
 import CookingAssistIcon from "../Resources/CookingAssistIcon";
 import DreamShardIcon from "../Resources/DreamShardIcon";
 import HyperCutterIcon from "../Resources/HyperCutterIcon";
@@ -105,6 +106,7 @@ const MainSkillIcon = React.memo(
 					return <LocalFireDepartmentIcon sx={{ color: "#ff944b" }} />;
 				}
 			case "Extra Helpful S":
+			case "Skillful Help S":
 				return <SearchIcon sx={{ color: "#66cc66" }} fontSize="small" />;
 			case "Helper Boost":
 				return (
@@ -151,6 +153,16 @@ const MainSkillIcon = React.memo(
 				}
 			case "Cooking Power-Up S":
 				return <PotIcon sx={{ color: "#886666" }} fontSize="small" />;
+			case "Cooking Advance S":
+				return <CookingAdvanceIcon fontSize="small" />;
+			case "Cooking Advance S (Mystical Fire)":
+				if (second !== true) {
+					return <PotIcon sx={{ color: "#886666" }} fontSize="small" />;
+				} else {
+					return (
+						<PriorityHighIcon sx={{ color: "#ff0000" }} fontSize="small" />
+					);
+				}
 			case "Cooking Power-Up S (Minus)":
 				if (second !== true) {
 					return <PotIcon sx={{ color: "#886666" }} fontSize="small" />;

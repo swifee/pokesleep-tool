@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import type { SimulationInput } from "../simulation/TimelineSimulator";
 import type { ParallelMultiTrialInput } from "../simulation/TrialBatchRunner";
@@ -209,7 +209,7 @@ vi.mock("../simulation/TrialBatchRunner", () => ({
 }));
 
 function createItem(pokemonName: string, id: number): PokemonBoxItem {
-	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", id);
+	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", "", id);
 }
 
 function createSimulationResult(grandTotalEP: number): SimulationResult {

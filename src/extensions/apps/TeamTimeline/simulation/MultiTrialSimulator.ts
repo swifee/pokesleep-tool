@@ -4,8 +4,8 @@
  */
 
 import type { IngredientName } from "../../../../data/pokemons";
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type { StrengthParameter } from "../../../../util/PokemonStrength";
 import type {
 	AverageCookingSummary,

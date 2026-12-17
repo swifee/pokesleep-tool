@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cbexFieldIndex, ggexFieldIndex } from "../../../../data/fields";
 import pokemons from "../../../../data/pokemons";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	calculateHelp,

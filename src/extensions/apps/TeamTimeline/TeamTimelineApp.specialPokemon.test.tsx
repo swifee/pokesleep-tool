@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PokemonBoxItem } from "../../../util/PokemonBox";
+import { PokemonBoxItem } from "../../../util/Box/PokemonBox";
 import PokemonIv from "../../../util/PokemonIv";
 import TeamTimelineApp from "./TeamTimelineApp";
 import { FIRST_ACCESS_PRESET_MARKER_KEY } from "./utils/FirstAccessPreset";
@@ -90,6 +90,7 @@ vi.mock("./components/TimelineTable", () => ({
 function serializeItem(pokemonName: string): string {
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName, level: 30 }),
+		"",
 		"",
 		0,
 	).serialize();

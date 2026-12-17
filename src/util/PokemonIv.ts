@@ -15,7 +15,6 @@ import {
 } from "./MainSkill";
 import Nature from "./Nature";
 import { clamp, trunc } from "./NumberUtil";
-import { type IngredientType, IngredientTypes } from "./PokemonRp";
 import {
 	cbexMainBerrySpeedBonus,
 	cbexNonFavoriteBerrySpeedPenalty,
@@ -26,6 +25,17 @@ import {
 } from "./PokemonStrength";
 import SubSkill from "./SubSkill";
 import SubSkillList from "./SubSkillList";
+
+export type IngredientType = "AAA" | "AAB" | "AAC" | "ABA" | "ABB" | "ABC";
+
+export const IngredientTypes: IngredientType[] = [
+	"AAA",
+	"AAB",
+	"AAC",
+	"ABA",
+	"ABB",
+	"ABC",
+];
 
 /**
  * Represents the slot of ingredient.
@@ -195,13 +205,16 @@ class PokemonIv {
 		});
 	}
 
+	get isSkillSpecialty(): boolean {
+		return (
+			this.pokemon.specialty === "Skills" || this.pokemon.specialty === "All"
+		);
+	}
+
 	/** Calculate help count for pity proc */
 	get pityProcHelpCount(): number {
 		return this.getOrCache("pityProc", () => {
-			if (
-				this.pokemon.specialty !== "Skills" &&
-				this.pokemon.specialty !== "All"
-			) {
+			if (!this.isSkillSpecialty) {
 				return 78;
 			}
 
@@ -736,18 +749,20 @@ class PokemonIv {
 
 		// Apply Toxtricity nature rules based on form
 		if (pokemon.id === toxtricityId) {
+			const mint = ret.nature.mint;
+			const upEffect = ret.nature.original.upEffect;
 			if (pokemon.form === "Amped" && ret.nature.isLowKey) {
-				ret.nature =
+				ret.nature = (
 					Nature.allNatures
 						.filter((x) => x.isAmped)
-						.filter((x) => x.upEffect === ret.nature.upEffect)[0] ??
-					new Nature("Hardy");
+						.filter((x) => x.upEffect === upEffect)[0] ?? new Nature("Hardy")
+				).withMint(mint);
 			} else if (pokemon.form === "Low Key" && ret.nature.isAmped) {
-				ret.nature =
+				ret.nature = (
 					Nature.allNatures
 						.filter((x) => x.isLowKey)
-						.filter((x) => x.upEffect === ret.nature.upEffect)[0] ??
-					new Nature("Serious");
+						.filter((x) => x.upEffect === upEffect)[0] ?? new Nature("Serious")
+				).withMint(mint);
 			}
 		}
 
@@ -765,7 +780,7 @@ class PokemonIv {
 			this.level === iv.level &&
 			this.skillLevel === iv.skillLevel &&
 			this.subSkills.isEqual(iv.subSkills) &&
-			this.nature.name === iv.nature.name &&
+			this.nature.isEqual(iv.nature) &&
 			this.ribbon === iv.ribbon &&
 			this.versatileSkill === iv.versatileSkill;
 
@@ -903,6 +918,8 @@ class PokemonIv {
 			Large: 9,
 			Jumbo: 10,
 			Captain: 11,
+			Halloween2: 12,
+			Hisui: 13,
 		};
 
 		return formMap[this.pokemon.form] ?? 0;
@@ -927,6 +944,8 @@ class PokemonIv {
 			"Large",
 			"Jumbo",
 			"Captain",
+			"Halloween2",
+			"Hisui",
 		];
 		return formNames[form] ?? "";
 	}
@@ -992,7 +1011,8 @@ class PokemonIv {
 	 *
 	 * * 6bit  : Form (0: normal, 1: Halloween, 2: Holiday, 3: Alola,
 	 *           4: Paldea, 5: Amped, 6: Low-Key, 7: Small, 8: Medium,
-	 *           9: Large, 10: Jumbo, 11: Captain)
+	 *           9: Large, 10: Jumbo, 11: Captain, 12: Halloween2,
+	 *           13: Hisui)
 	 * * 7bit  : level
 	 * * 3bit  : Ingredient (0: AAA, 1: AAB, 2: ABA, 3: ABB, 4: ABC)
 	 *
@@ -1005,7 +1025,7 @@ class PokemonIv {
 	 * * 5bit  : Sub-skill Lv25
 	 * * 5bit  : Sub-skill Lv50
 	 * * 5bit  : Sub-skill Lv70
-	 * * 1bit  : reserved
+	 * * 1bit  : Neutralizing Mint (0: not used, 1: used)
 	 *
 	 * * 5bit  : Sub-skill Lv80
 	 * * 3bit  : Ribbon (0: none, 1: 200hrs~, 2: 500hrs~, 3: 1000hrs~, 4: 2000hrs~)
@@ -1047,7 +1067,8 @@ class PokemonIv {
 		array16[3] =
 			(this.subSkills.lv25 === null ? 31 : this.subSkills.lv25.index) +
 			((this.subSkills.lv50 === null ? 31 : this.subSkills.lv50.index) << 5) +
-			((this.subSkills.lv70 === null ? 31 : this.subSkills.lv70.index) << 10);
+			((this.subSkills.lv70 === null ? 31 : this.subSkills.lv70.index) << 10) +
+			((this.nature.mint ? 1 : 0) << 15);
 		const versatileIndex =
 			this.pokemon.skill === "Versatile"
 				? VersatileCandidates.indexOf(this.versatileSkill) + 1
@@ -1165,7 +1186,8 @@ class PokemonIv {
 		if (natureIndex >= Nature.allNatures.length) {
 			throw new Error(`Too large nature ${natureIndex}`);
 		}
-		ret.nature = Nature.allNatures[natureIndex];
+		const mint = ((array16[3] >> 15) & 1) !== 0;
+		ret.nature = Nature.allNatures[natureIndex].withMint(mint);
 
 		// sub skill
 		const allSubSkills = SubSkill.allSubSkills;

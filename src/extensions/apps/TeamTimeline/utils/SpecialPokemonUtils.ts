@@ -10,8 +10,8 @@
  */
 
 import { getPokemonRarity, type PokemonData } from "../../../../data/pokemons";
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type { QuickSimOptimizerExclusiveGroups } from "../types/QuickSimOptimizerTypes";
 import type { QuickSimExclusionMap } from "../types/QuickSimTypes";
 import {

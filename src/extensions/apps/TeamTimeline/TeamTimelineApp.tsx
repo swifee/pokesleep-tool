@@ -19,7 +19,10 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppType } from "../../../ui/AppConfig";
-import PokemonBox, { type PokemonBoxItem } from "../../../util/PokemonBox";
+import PokemonBox, {
+	deserializeBoxItem,
+	type PokemonBoxItem,
+} from "../../../util/Box/PokemonBox";
 import AdditionalAnalysisPanel from "./components/AdditionalAnalysisPanel";
 import BoxSelectDialog from "./components/BoxSelectDialog";
 import CookingSettingsPanel from "./components/CookingSettingsPanel";
@@ -416,6 +419,43 @@ interface TeamTimelineAppProps {
 /**
  * チームタイムラインアプリのメインコンポーネント
  */
+
+/**
+ * Load the user's box from localStorage synchronously.
+ * Upstream removed PokemonBox.load() in favour of BoxRepository (async);
+ * TeamTimeline initialises its runtime box during render, so it reads the
+ * same "PstPokeBox" entry directly. Cloud-synced boxes are not reflected.
+ */
+function loadUserBoxFromLocalStorage(): PokemonBox {
+	try {
+		const data = localStorage.getItem("PstPokeBox");
+		if (data === null) {
+			return new PokemonBox();
+		}
+		const json: unknown = JSON.parse(data);
+		if (!Array.isArray(json)) {
+			return new PokemonBox();
+		}
+		const items: PokemonBoxItem[] = [];
+		for (const entry of json) {
+			if (typeof entry !== "string") {
+				continue;
+			}
+			const item = deserializeBoxItem(entry);
+			if (item === null) {
+				continue;
+			}
+			items.push(item);
+			if (items.length >= PokemonBox.maxEntryCount) {
+				break;
+			}
+		}
+		return new PokemonBox(items);
+	} catch {
+		return new PokemonBox();
+	}
+}
+
 export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 	const { t } = useTranslation();
 	// 結果に埋め込む表示名（スキル対象名など）。シミュレータは i18n を持たないため呼び出し側で解決する。
@@ -554,8 +594,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 	const userBoxRef = useRef<PokemonBox | null>(null);
 	const timelineRuntimeBoxRef = useRef<PokemonBox | null>(null);
 	if (userBoxRef.current === null || timelineRuntimeBoxRef.current === null) {
-		const loadedUserBox = new PokemonBox();
-		loadedUserBox.load();
+		const loadedUserBox = loadUserBoxFromLocalStorage();
 		userBoxRef.current = loadedUserBox;
 		timelineRuntimeBoxRef.current = createTimelineRuntimeBox(loadedUserBox);
 		applyFirstAccessPresetIfNeeded();

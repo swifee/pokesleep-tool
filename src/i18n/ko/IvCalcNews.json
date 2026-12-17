@@ -1,6 +1,26 @@
 {
 	"IvCalc": {
 		"news": {
+			"add growlithe hisui": {
+				"headline": "$t(pokemons.Growlithe (Hisui))와 $t(pokemons.Arcanine (Hisui))의 데이터를 추가했습니다.",
+				"detail": "$t(rp collection)"
+			},
+			"add cottonee": {
+				"headline": "$t(pokemons.Cottonee)과 $t(pokemons.Whimsicott)의 데이터를 추가했습니다.",
+				"detail": "$t(rp collection)"
+			},
+			"add misdreavus": {
+				"headline": "$t(pokemons.Misdreavus)와 $t(pokemons.Mismagius)의 데이터를 추가했습니다.",
+				"detail": "$t(rp collection)"
+			},
+			"v3.9.0": {
+				"headline": "v3.9.0의 밸런스 조정에 대응하였습니다.",
+				"detail": "$t(pokemons.Gengar)의 $t(ingredient rate): 16.1%→16.6%\n\n$t(own research note)"
+			},
+			"box sync": {
+				"headline": "박스 안의 포켓몬을 클라우드에 저장할 수 있게 되었습니다.",
+				"detail": "$t(box sync notice)"
+			},
 			"add foongus": {
 				"headline": "$t(pokemons.Foongus)과 $t(pokemons.Amoonguss)의 데이터를 추가했습니다.",
 				"detail": "$t(rp collection)"

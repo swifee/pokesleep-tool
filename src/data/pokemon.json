@@ -579,6 +579,41 @@
 	},
 	{
 		"id": 25,
+		"name": "Pikachu (Low Key)",
+		"arrival": "2023-07-17",
+		"sleepType": "snoozing",
+		"exp": 600,
+		"type": "electric",
+		"specialty": "Berries",
+		"skill": "unknown",
+		"fp": 0,
+		"frequency": 0,
+		"ingRate": 0,
+		"skillRate": 0,
+		"ancestor": null,
+		"evolutionCount": -1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 0,
+		"ing1": {
+			"name": "apple",
+			"c1": 2,
+			"c2": 2,
+			"c3": 2
+		},
+		"ing2": {
+			"name": "cacao",
+			"c2": 2,
+			"c3": 2
+		},
+		"ing3": {
+			"name": "honey",
+			"c3": 2
+		},
+		"form": "Low Key"
+	},
+	{
+		"id": 25,
 		"name": "Pikachu (Holiday)",
 		"arrival": "2023-12-18",
 		"sleepType": "snoozing",
@@ -646,6 +681,41 @@
 			"c3": 3
 		},
 		"form": "Halloween"
+	},
+	{
+		"id": 25,
+		"name": "Pikachu (Halloween2)",
+		"arrival": "2024-10-28",
+		"sleepType": "snoozing",
+		"exp": 600,
+		"type": "electric",
+		"specialty": "Berries",
+		"skill": "Charge Strength S (Random)",
+		"fp": 7,
+		"frequency": 2500,
+		"ingRate": 21.8,
+		"skillRate": 2.8,
+		"ancestor": null,
+		"evolutionCount": -1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 18,
+		"ing1": {
+			"name": "apple",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "ginger",
+			"c2": 2,
+			"c3": 3
+		},
+		"ing3": {
+			"name": "egg",
+			"c3": 3
+		},
+		"form": "Halloween2"
 	},
 	{
 		"id": 25,
@@ -1357,6 +1427,41 @@
 		}
 	},
 	{
+		"id": 58,
+		"name": "Growlithe (Hisui)",
+		"arrival": "2026-12-07",
+		"sleepType": "snoozing",
+		"exp": 600,
+		"type": "rock",
+		"specialty": "Skills",
+		"skill": "Skillful Help S",
+		"fp": 5,
+		"frequency": 4400,
+		"ingRate": 14.1,
+		"skillRate": 4.9,
+		"ancestor": 58,
+		"evolutionCount": 0,
+		"evolutionLeft": 1,
+		"isFullyEvolved": false,
+		"carryLimit": 9,
+		"ing1": {
+			"name": "herb",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "mushroom",
+			"c2": 2,
+			"c3": 3
+		},
+		"ing3": {
+			"name": "ginger",
+			"c3": 4
+		},
+		"form": "Hisui"
+	},
+	{
 		"id": 59,
 		"name": "Arcanine",
 		"arrival": "2023-07-17",
@@ -1389,6 +1494,41 @@
 			"name": "milk",
 			"c3": 5
 		}
+	},
+	{
+		"id": 59,
+		"name": "Arcanine (Hisui)",
+		"arrival": "2026-12-07",
+		"sleepType": "snoozing",
+		"exp": 600,
+		"type": "rock",
+		"specialty": "Skills",
+		"skill": "Skillful Help S",
+		"fp": 20,
+		"frequency": 2600,
+		"ingRate": 13.9,
+		"skillRate": 5.1,
+		"ancestor": 58,
+		"evolutionCount": 1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 17,
+		"ing1": {
+			"name": "herb",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "mushroom",
+			"c2": 2,
+			"c3": 3
+		},
+		"ing3": {
+			"name": "ginger",
+			"c3": 4
+		},
+		"form": "Hisui"
 	},
 	{
 		"id": 69,
@@ -1903,7 +2043,7 @@
 		"skill": "Charge Strength S (Random)",
 		"fp": 22,
 		"frequency": 2200,
-		"ingRate": 16.1,
+		"ingRate": 16.6,
 		"skillRate": 2.4,
 		"ancestor": 92,
 		"evolutionCount": 2,
@@ -2258,6 +2398,41 @@
 			"c3": 9
 		},
 		"form": "Halloween"
+	},
+	{
+		"id": 133,
+		"name": "Eevee (Halloween2)",
+		"arrival": "2026-10-26",
+		"sleepType": "snoozing",
+		"exp": 600,
+		"type": "normal",
+		"specialty": "Skills",
+		"skill": "Ingredient Magnet S",
+		"fp": 5,
+		"frequency": 3200,
+		"ingRate": 12,
+		"skillRate": 4.6,
+		"ancestor": null,
+		"evolutionCount": -1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 18,
+		"ing1": {
+			"name": "pumpkin",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "cacao",
+			"c2": 4,
+			"c3": 6
+		},
+		"ing3": {
+			"name": "milk",
+			"c3": 9
+		},
+		"form": "Halloween2"
 	},
 	{
 		"id": 133,
@@ -3469,6 +3644,40 @@
 		"ing3": {
 			"name": "tomato",
 			"c3": 5
+		}
+	},
+	{
+		"id": 200,
+		"name": "Misdreavus",
+		"arrival": "2026-10-26",
+		"sleepType": "dozing",
+		"exp": 600,
+		"type": "ghost",
+		"specialty": "Skills",
+		"skill": "Cooking Power-Up S",
+		"fp": 16,
+		"frequency": 2800,
+		"ingRate": 15,
+		"skillRate": 4.7,
+		"ancestor": 200,
+		"evolutionCount": 0,
+		"evolutionLeft": 1,
+		"isFullyEvolved": false,
+		"carryLimit": 13,
+		"ing1": {
+			"name": "potato",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "coffee",
+			"c2": 2,
+			"c3": 3
+		},
+		"ing3": {
+			"name": "tomato",
+			"c3": 4
 		}
 	},
 	{
@@ -5887,6 +6096,40 @@
 		}
 	},
 	{
+		"id": 429,
+		"name": "Mismagius",
+		"arrival": "2026-10-26",
+		"sleepType": "dozing",
+		"exp": 600,
+		"type": "ghost",
+		"specialty": "Skills",
+		"skill": "Cooking Advance S (Mystical Fire)",
+		"fp": 20,
+		"frequency": 2400,
+		"ingRate": 14.2,
+		"skillRate": 3.6,
+		"ancestor": 200,
+		"evolutionCount": 1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 17,
+		"ing1": {
+			"name": "potato",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "coffee",
+			"c2": 2,
+			"c3": 3
+		},
+		"ing3": {
+			"name": "tomato",
+			"c3": 4
+		}
+	},
+	{
 		"id": 430,
 		"name": "Honchkrow",
 		"arrival": "2025-05-26",
@@ -6089,6 +6332,41 @@
 			"name": "egg",
 			"c3": 4
 		}
+	},
+	{
+		"id": 447,
+		"name": "Riolu (Holiday)",
+		"arrival": "2026-12-21",
+		"sleepType": "slumbering",
+		"exp": 600,
+		"type": "fighting",
+		"specialty": "unknown",
+		"skill": "unknown",
+		"fp": 5,
+		"frequency": 0,
+		"ingRate": 0,
+		"skillRate": 0,
+		"ancestor": null,
+		"evolutionCount": -1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 0,
+		"ing1": {
+			"name": "oil",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "potato",
+			"c2": 2,
+			"c3": 4
+		},
+		"ing3": {
+			"name": "egg",
+			"c3": 4
+		},
+		"form": "Holiday"
 	},
 	{
 		"id": 448,
@@ -6596,6 +6874,74 @@
 		"ing3": {
 			"name": "coffee",
 			"c3": 2
+		}
+	},
+	{
+		"id": 546,
+		"name": "Cottonee",
+		"arrival": "2026-11-16",
+		"sleepType": "snoozing",
+		"exp": 600,
+		"type": "fairy",
+		"specialty": "Ingredients",
+		"skill": "Charge Energy S",
+		"fp": 5,
+		"frequency": 4600,
+		"ingRate": 20,
+		"skillRate": 3.5,
+		"ancestor": 546,
+		"evolutionCount": 0,
+		"evolutionLeft": 1,
+		"isFullyEvolved": false,
+		"carryLimit": 10,
+		"ing1": {
+			"name": "nuts",
+			"c1": 2,
+			"c2": 5,
+			"c3": 7
+		},
+		"ing2": {
+			"name": "avocado",
+			"c2": 3,
+			"c3": 5
+		},
+		"ing3": {
+			"name": "tomato",
+			"c3": 7
+		}
+	},
+	{
+		"id": 547,
+		"name": "Whimsicott",
+		"arrival": "2026-11-16",
+		"sleepType": "snoozing",
+		"exp": 600,
+		"type": "fairy",
+		"specialty": "Ingredients",
+		"skill": "Charge Energy S",
+		"fp": 20,
+		"frequency": 2400,
+		"ingRate": 19.9,
+		"skillRate": 3.8,
+		"ancestor": 546,
+		"evolutionCount": 1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 17,
+		"ing1": {
+			"name": "nuts",
+			"c1": 2,
+			"c2": 5,
+			"c3": 7
+		},
+		"ing2": {
+			"name": "avocado",
+			"c2": 3,
+			"c3": 5
+		},
+		"ing3": {
+			"name": "tomato",
+			"c3": 7
 		}
 	},
 	{
@@ -7830,6 +8176,74 @@
 		"ing3": {
 			"name": "leek",
 			"c3": 2
+		}
+	},
+	{
+		"id": 872,
+		"name": "Snom",
+		"arrival": "2026-12-21",
+		"sleepType": "dozing",
+		"exp": 600,
+		"type": "ice",
+		"specialty": "unknown",
+		"skill": "unknown",
+		"fp": 5,
+		"frequency": 0,
+		"ingRate": 0,
+		"skillRate": 0,
+		"ancestor": 872,
+		"evolutionCount": 0,
+		"evolutionLeft": 1,
+		"isFullyEvolved": false,
+		"carryLimit": 0,
+		"ing1": {
+			"name": "unknown1",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "unknown2",
+			"c2": 0,
+			"c3": 0
+		},
+		"ing3": {
+			"name": "unknown3",
+			"c3": 0
+		}
+	},
+	{
+		"id": 873,
+		"name": "Frosmoth",
+		"arrival": "2026-12-21",
+		"sleepType": "dozing",
+		"exp": 600,
+		"type": "ice",
+		"specialty": "unknown",
+		"skill": "unknown",
+		"fp": 20,
+		"frequency": 0,
+		"ingRate": 0,
+		"skillRate": 0,
+		"ancestor": 872,
+		"evolutionCount": 1,
+		"evolutionLeft": 0,
+		"isFullyEvolved": true,
+		"carryLimit": 0,
+		"ing1": {
+			"name": "unknown1",
+			"c1": 1,
+			"c2": 2,
+			"c3": 4
+		},
+		"ing2": {
+			"name": "unknown2",
+			"c2": 0,
+			"c3": 0
+		},
+		"ing3": {
+			"name": "unknown3",
+			"c3": 0
 		}
 	},
 	{

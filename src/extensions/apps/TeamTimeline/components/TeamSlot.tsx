@@ -5,7 +5,7 @@ import { styled } from "@mui/system";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import PokemonIcon from "../../../../ui/IvCalc/PokemonIcon";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 
 interface TeamSlotProps {
 	item: PokemonBoxItem | null;

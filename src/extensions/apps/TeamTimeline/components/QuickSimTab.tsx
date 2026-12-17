@@ -3,8 +3,8 @@ import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { IngredientName } from "../../../../data/pokemons";
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import { runSimulation } from "../simulation/TimelineSimulator";
 import { runMultiTrialSimulationParallel } from "../simulation/TrialBatchRunner";
 import type {

@@ -24,7 +24,6 @@ export function createMemberProgress(
 	const progress: MemberProgress = {
 		energy: 100,
 		lastRecoverySec: 0,
-		sleeping: false,
 		nextHelpSec: -1,
 		helpsSinceSkill: 0,
 		help: {
@@ -107,7 +106,7 @@ function calcBerry1Strength(
 			berryZoneRate[type] ?? 0,
 		),
 		bigBerry1Strength:
-			bonus.bigBerryCount === 0
+			bonus.eventItemCount === 0
 				? 0
 				: getBerryStrength(
 						bigType,

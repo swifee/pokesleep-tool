@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadHelpEventBonus } from "../../../../data/events";
 import pokemons from "../../../../data/pokemons";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type { MainSkillName } from "../../../../util/MainSkill";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import SubSkill from "../../../../util/SubSkill";
 import SubSkillList from "../../../../util/SubSkillList";

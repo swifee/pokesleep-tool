@@ -5,7 +5,7 @@
  * 型を失うため、ポケモンは PokemonIv の直列化文字列で送る。
  */
 
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	deserializeStrengthParameter,
@@ -119,6 +119,7 @@ export function deserializeQuickSimEvaluatorContext(
 			new PokemonBoxItem(
 				PokemonIv.deserialize(member.iv),
 				member.nickname,
+				"",
 				member.pokemonId,
 			),
 	);

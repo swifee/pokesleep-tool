@@ -93,7 +93,10 @@ export default defineConfig({
 	},
 	test: {
 		globals: true,
+		// Fork keeps jsdom as the default: TeamTimeline component tests rely on it.
+		// Upstream defaults to node with per-file @vitest-environment annotations.
 		environment: "jsdom",
+		isolate: true, // Keep per-file isolation (upstream)
 		// .claude/ holds local worktrees of this repo; never test their copies from the root
 		exclude: [...configDefaults.exclude, "**/.claude/**"],
 	},

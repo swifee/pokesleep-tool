@@ -4,7 +4,7 @@
  * No `describe`/`it` here, so the vitest runner ignores this file.
  */
 
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { createDefaultCookingSettings } from "../types/CookingTypes";
 import type { QuickSimMember } from "../types/QuickSimTypes";
@@ -25,6 +25,7 @@ export function createTestBoxItem(
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName, level: 50 }),
 		nickname,
+		"",
 		id,
 	);
 }

@@ -1,6 +1,6 @@
 import { styled } from "@mui/system";
 import React from "react";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import TeamSlot from "./TeamSlot";
 
 interface TimelineHeaderProps {

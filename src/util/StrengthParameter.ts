@@ -1,4 +1,8 @@
-import events, { getEventBonus, loadHelpEventBonus } from "../data/events";
+import events, {
+	emptyBonusEffects,
+	getEventBonus,
+	loadHelpEventBonus,
+} from "../data/events";
 import fields, { isExpertField } from "../data/fields";
 import { type PokemonType, PokemonTypes } from "../data/pokemons";
 import { clamp } from "../util/NumberUtil";
@@ -18,6 +22,26 @@ export const allFavoriteFieldIndex = -2;
 
 /** Pseudo field index where no berries are favorites */
 export const noFavoriteFieldIndex = -1;
+
+/**
+ * Selectable period hours (0.5 to 23.5 hours in 0.5 steps, 1 to 6 days, 1 week).
+ */
+export const periodHours: Readonly<number[]> = [
+	...Array.from({ length: 47 }, (_, i) => (i + 1) * 0.5),
+	24,
+	48,
+	72,
+	96,
+	120,
+	144,
+	168,
+];
+
+/** Selectable help count periods (negative value means help count) */
+export const helpCountPeriods: Readonly<number[]> = [-10, -30, -100];
+
+/** Max level of Night Cap Pikachu */
+export const maxNcpLevel = 20;
 
 /** Expert mode effects */
 export type ExpertEffects = "berry" | "ing" | "skill";
@@ -78,6 +102,13 @@ export interface StrengthParameter extends EnergyParameter {
 	 */
 	recipeLevel: RecipeLevel;
 
+	/**
+	 * Percentage (0-100) of ingredients used in recipes for each source.
+	 *
+	 * The rest are treated as surplus ingredients.
+	 */
+	recipeUsage: RecipeUsage;
+
 	/** Skill level of the 'Helper Boost' skill */
 	helperBoostLevel: number;
 
@@ -100,6 +131,15 @@ export interface StrengthParameter extends EnergyParameter {
 
 	/** Latias/Latios twins are on the team */
 	latiTwins: boolean;
+
+	/** Night Cap Pikachu is on the team */
+	ncp: boolean;
+
+	/** Level of Night Cap Pikachu */
+	ncpLevel: number;
+
+	/** Number of PokeStop spins */
+	ncpSpin: number;
 }
 
 /**
@@ -127,6 +167,18 @@ export interface BerryBurstTeamMember {
 
 /** Valid recipe level values (1-65) */
 export type RecipeLevel = number;
+
+/** Percentage (0-100) of ingredients used in recipes for each source */
+export interface RecipeUsage {
+	/** Ingredients gathered by help */
+	help: number;
+	/** Ingredients gathered by Ingredient Draw S */
+	draw: number;
+	/** Ingredients gathered by Ingredient Magnet S (Plus) */
+	plus: number;
+	/** Ingredients gathered by Ingredient Magnet S */
+	magnet: number;
+}
 
 /**
  * Normalize a StrengthParameter by applying event fixedBerries favoriteType overrides.
@@ -220,6 +272,7 @@ export function createStrengthParameter(
 		tapFrequencyAsleep: NoTap,
 		recipeBonus: 25,
 		recipeLevel: 30,
+		recipeUsage: { help: 80, draw: 80, plus: 80, magnet: 0 },
 		helperBoostLevel: 6,
 		helperBoostSpecies: 4,
 		teamMember: new PokemonIv({ pokemonName: "Raichu", level: 60 }),
@@ -240,27 +293,15 @@ export function createStrengthParameter(
 		customEventBonus: {
 			target: {},
 			effects: {
-				berry: 0,
-				skillTrigger: 1,
-				skillLevel: 0,
-				ingredient: 0,
-				dreamShard: 1,
-				ingredientMagnet: 1,
-				ingredientDraw: 1,
-				skillIngredient: 1,
-				berryBurst: 1,
-				dish: 1,
-				energyFromDish: 0,
-				carryLimitAdd: 0,
-				carryLimitMul: 1,
-				globalCarryLimitAdd: 0,
-				bigBerry: "",
-				potSize: 1,
+				...emptyBonusEffects,
 				fixedAreas: [],
 				fixedBerries: [],
 			},
 		},
 		latiTwins: false,
+		ncp: false,
+		ncpLevel: 20,
+		ncpSpin: 0,
 	};
 	return { ...defaultParameters, ...param };
 }
@@ -319,7 +360,9 @@ export function deserializeStrengthParameter(json: any): StrengthParameter {
 	const ret: StrengthParameter = createStrengthParameter({});
 	if (
 		typeof json.period === "number" &&
-		[1, 3, 8, 16, 24, 168, whistlePeriod, -10, -30, -100].includes(json.period)
+		(periodHours.includes(json.period) ||
+			helpCountPeriods.includes(json.period) ||
+			json.period === whistlePeriod)
 	) {
 		ret.period = json.period;
 	}
@@ -447,7 +490,7 @@ export function deserializeStrengthParameter(json: any): StrengthParameter {
 	}
 	if (
 		typeof json.recipeBonus === "number" &&
-		[0, 6, 11, 17, 19, 20, 25, 35, 48, 61, 78].includes(json.recipeBonus)
+		[0, 6, 11, 17, 19, 20, 25, 35, 48, 61, 78, 82].includes(json.recipeBonus)
 	) {
 		if (json.recipeBonus === 6 || json.recipeBonus === 11) {
 			json.recipeBonus = 19;
@@ -474,7 +517,7 @@ export function deserializeStrengthParameter(json: any): StrengthParameter {
 	if (
 		typeof json.helperBoostSpecies === "number" &&
 		json.helperBoostSpecies > 0 &&
-		json.helperBoostSpecies <= 6
+		json.helperBoostSpecies <= 5
 	) {
 		ret.helperBoostSpecies = json.helperBoostSpecies;
 	}
@@ -483,6 +526,19 @@ export function deserializeStrengthParameter(json: any): StrengthParameter {
 		[1, 10, 20, 30, 40, 50, 55, 60, 65].includes(json.recipeLevel)
 	) {
 		ret.recipeLevel = json.recipeLevel;
+	}
+	if (typeof json.recipeUsage === "object" && json.recipeUsage !== null) {
+		for (const key of ["help", "draw", "plus", "magnet"] as const) {
+			const val = json.recipeUsage[key];
+			if (
+				typeof val === "number" &&
+				Number.isInteger(val) &&
+				val >= 0 &&
+				val <= 100
+			) {
+				ret.recipeUsage[key] = val;
+			}
+		}
 	}
 
 	if (typeof json.teamMember === "string") {
@@ -542,6 +598,25 @@ export function deserializeStrengthParameter(json: any): StrengthParameter {
 
 	if (typeof json.latiTwins === "boolean") {
 		ret.latiTwins = json.latiTwins;
+	}
+
+	if (typeof json.ncp === "boolean") {
+		ret.ncp = json.ncp;
+	}
+	if (
+		typeof json.ncpLevel === "number" &&
+		Number.isInteger(json.ncpLevel) &&
+		1 <= json.ncpLevel &&
+		json.ncpLevel <= maxNcpLevel
+	) {
+		ret.ncpLevel = json.ncpLevel;
+	}
+	if (
+		typeof json.ncpSpin === "number" &&
+		Number.isInteger(json.ncpSpin) &&
+		json.ncpSpin >= 0
+	) {
+		ret.ncpSpin = json.ncpSpin;
 	}
 
 	return ret;

@@ -21,16 +21,16 @@ import PokemonFilterFooter, {
 	type PokemonFilterFooterConfig,
 } from "../../../../ui/IvCalc/PokemonFilterFooter";
 import PokemonIcon from "../../../../ui/IvCalc/PokemonIcon";
-import { type MainSkillName, MainSkillNames } from "../../../../util/MainSkill";
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
-import BoxFilterConfig from "../../../../util/PokemonBoxFilter";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
+import BoxFilterConfig from "../../../../util/Box/PokemonBoxFilter";
 import {
 	type BoxSortConfig,
 	type BoxSortType,
 	loadBoxSortConfig,
 	sortPokemonItems,
-} from "../../../../util/PokemonBoxSort";
+} from "../../../../util/Box/PokemonBoxSort";
+import { type MainSkillName, MainSkillNames } from "../../../../util/MainSkill";
 import {
 	createStrengthParameter,
 	type StrengthParameter,
