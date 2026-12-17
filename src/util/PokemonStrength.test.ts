@@ -4,6 +4,7 @@ import { MainSkillNames } from "./MainSkill";
 import Nature from "./Nature";
 import PokemonIv from "./PokemonIv";
 import PokemonStrength, {
+	calculateBerryBurstStrength,
 	createStrengthParameter,
 	expertFavoriteBerryBonus,
 	getAverageIngredientDrawStrength,
@@ -518,6 +519,20 @@ describe("PokemonStrength", () => {
 			expect(result.skillStrength).toBeCloseTo(expected);
 		});
 
+		test("Helper Boost: skillValuePerTrigger depends on helperBoostSpecies", () => {
+			const iv = new PokemonIv({
+				pokemonName: "Raikou",
+				level: 30,
+				skillLevel: 6,
+			});
+			const expected = [5, 6, 8, 9, 11];
+			for (let species = 1; species <= 5; species++) {
+				const param = createParam({ helperBoostSpecies: species });
+				const result = new PokemonStrength(iv, param).calculateImpl();
+				expect(result.skillValuePerTrigger).toBe(expected[species - 1]);
+			}
+		});
+
 		test("Energizing Cheer S (Heal Pulse): skillStrength2 uses own and team member's per-help strength", () => {
 			const iv = new PokemonIv({
 				pokemonName: "Latias",
@@ -800,27 +815,24 @@ describe("PokemonStrength", () => {
 		describe("cbex carry limit bonus", () => {
 			test("Cyan Beach (Expert) field adds 5 to carryLimit", () => {
 				const iv = new PokemonIv({ pokemonName: "Raichu", level: 50 });
-				const resultCbex = new PokemonStrength(
-					iv,
-					createParam({
-						fieldIndex: 8,
-						favoriteType: ["electric", "fire", "water"],
-						period: 8,
-						tapFrequencyAwake: NoTap,
-						expertEffect: "skill",
-					}),
-				).calculate();
-				const resultNonCbex = new PokemonStrength(
-					iv,
-					createParam({
-						fieldIndex: 7,
-						favoriteType: ["electric", "fire", "water"],
-						period: 8,
-						tapFrequencyAwake: NoTap,
-						expertEffect: "skill",
-					}),
-				).calculate();
-				expect(resultCbex.carryLimit).toBe(resultNonCbex.carryLimit + 5);
+				const param = createParam({
+					fieldIndex: 8,
+					favoriteType: ["electric", "fire", "water"],
+					period: 8,
+					tapFrequencyAwake: NoTap,
+					expertEffect: "skill",
+				});
+				const cbexMain = new PokemonStrength(iv, param).calculate();
+
+				param.fieldIndex = 7;
+				const nonCbex = new PokemonStrength(iv, param).calculate();
+
+				param.fieldIndex = 8;
+				param.favoriteType = ["fire", "electric", "water"];
+				const cbexNonMain = new PokemonStrength(iv, param).calculate();
+
+				expect(cbexMain.carryLimit).toBe(nonCbex.carryLimit + 5);
+				expect(cbexMain.carryLimit).toBe(cbexNonMain.carryLimit + 5);
 			});
 		});
 
@@ -1165,6 +1177,218 @@ describe("PokemonStrength", () => {
 			).calculate();
 			expect(event.ingStrength).toBeCloseTo(normal.ingStrength * 1.5);
 		});
+
+		describe("extraIng", () => {
+			const event = "bountiful banquet week vol1";
+
+			test("bonusEffects for target Pokémon", () => {
+				const iv = new PokemonIv({ pokemonName: "Bulbasaur", level: 30 });
+				const bonus = new PokemonStrength(iv, createParam({ event }))
+					.bonusEffects;
+				expect(bonus.extraIng).toBe("nuts");
+				expect(bonus.eventItemType).toBe("extraIng");
+				expect(bonus.eventItemRate).toBe(iv.ingredientRate);
+				expect(bonus.eventItemCount).toBe(1);
+			});
+
+			test("bonusEffects for non-target Pokémon", () => {
+				const iv = new PokemonIv({ pokemonName: "Raichu", level: 30 });
+				const bonus = new PokemonStrength(iv, createParam({ event }))
+					.bonusEffects;
+				expect(bonus.extraIng).toBe("");
+				expect(bonus.eventItemType).toBe("none");
+			});
+
+			test("AlwaysTap: 1 nuts per ingredient help", () => {
+				const iv = new PokemonIv({ pokemonName: "Bulbasaur", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({
+						event,
+						tapFrequencyAwake: AlwaysTap,
+						tapFrequencyAsleep: AlwaysTap,
+					}),
+				).calculate();
+
+				const nuts = result.ingredients.find((x) => x.name === "nuts");
+				expect(nuts).toBeDefined();
+				expect(nuts?.count).toBeCloseTo(result.ingHelpCount);
+				expect(nuts?.helpCount).toBeCloseTo(result.ingHelpCount);
+			});
+
+			test("simulation: nuts are brought only by ingredient helps", () => {
+				const iv = new PokemonIv({ pokemonName: "Bulbasaur", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event, tapFrequencyAwake: 60 }),
+				).calculate();
+
+				const nuts = result.ingredients.find((x) => x.name === "nuts");
+				expect(nuts).toBeDefined();
+				// Some nuts may not fit in the bag, but most of them are brought
+				expect(nuts?.count).toBeLessThanOrEqual(result.ingHelpCount + 1e-9);
+				expect(nuts?.count).toBeGreaterThan(result.ingHelpCount * 0.9);
+			});
+
+			test("non-target Pokémon brings no nuts", () => {
+				const iv = new PokemonIv({ pokemonName: "Raichu", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event }),
+				).calculate();
+				expect(result.ingredients.some((x) => x.name === "nuts")).toBe(false);
+			});
+
+			test("whistle brings no nuts", () => {
+				const iv = new PokemonIv({ pokemonName: "Bulbasaur", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event, period: whistlePeriod }),
+				).calculate();
+				expect(result.ingredients.some((x) => x.name === "nuts")).toBe(false);
+			});
+		});
+
+		describe("bigBerry", () => {
+			const event1 = "pursue mewtwo 1st week";
+			const event2 = "pursue mewtwo 2nd week";
+
+			test("bonusEffects depends on the Pokémon", () => {
+				const cases: [string, string, number, number][] = [
+					[event1, "Mewtwo", 0.12, 2],
+					[event1, "Natu", 0.06, 1],
+					[event1, "Raichu", 0.03, 1],
+					[event2, "Mewtwo", 0.24, 2],
+					[event2, "Natu", 0.1, 1],
+					[event2, "Raichu", 0.05, 1],
+				];
+				for (const [event, pokemonName, rate, count] of cases) {
+					const iv = new PokemonIv({ pokemonName, level: 30 });
+					const bonus = new PokemonStrength(iv, createParam({ event }))
+						.bonusEffects;
+					expect(bonus.bigBerry).not.toBe("");
+					expect(bonus.eventItemType).toBe("bigBerry");
+					expect(bonus.eventItemRate).toBe(rate);
+					expect(bonus.eventItemCount).toBe(count);
+				}
+			});
+
+			test("no event has no big berry", () => {
+				const iv = new PokemonIv({ pokemonName: "Natu", level: 25 });
+				const strength = new PokemonStrength(iv, createParam({}));
+				expect(strength.bonusEffects.eventItemType).toBe("none");
+
+				const result = strength.calculate();
+				expect(result.eventItemCount).toBe(0);
+				expect(result.bigBerry1Strength).toBe(0);
+				expect(result.bigBerryStrength).toBe(0);
+			});
+
+			test("big berry strength is 10x of psychic berry", () => {
+				// Lv 25 psychic berry strength is 50
+				const iv = new PokemonIv({ pokemonName: "Natu", level: 25 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event: event1, fieldBonus: 0, fieldIndex: -1 }),
+				).calculate();
+				expect(result.berry1Strength).toBe(50);
+				expect(result.bigBerry1Strength).toBe(500);
+			});
+
+			test("non-psychic Pokémon also brings psychic big berry", () => {
+				// Lv 25 psychic berry strength is 50
+				const iv = new PokemonIv({ pokemonName: "Raichu", level: 25 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event: event1, fieldBonus: 0, fieldIndex: -1 }),
+				).calculate();
+				expect(result.bigBerry1Strength).toBe(500);
+				expect(result.eventItemCount).toBeGreaterThan(0);
+			});
+
+			test("AlwaysTap: big berry is picked up along with every normal help", () => {
+				const iv = new PokemonIv({ pokemonName: "Mewtwo", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({
+						event: event1,
+						tapFrequencyAwake: AlwaysTap,
+						tapFrequencyAsleep: AlwaysTap,
+					}),
+				).calculate();
+
+				expect(result.eventItemHelpCount).toBeCloseTo(
+					result.total.normal * 0.12,
+				);
+				expect(result.eventItemCount).toBeCloseTo(
+					result.eventItemHelpCount * 2,
+				);
+				expect(result.bigBerryStrength).toBeCloseTo(
+					result.bigBerry1Strength * result.eventItemCount,
+				);
+				expect(result.berryTotalStrength).toBeCloseTo(
+					result.berryStrength + result.bigBerryStrength,
+				);
+			});
+
+			test("simulation: big berry is brought only when the bag has room", () => {
+				const iv = new PokemonIv({ pokemonName: "Mewtwo", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event: event1, tapFrequencyAwake: 60 }),
+				).calculate();
+
+				expect(result.eventItemHelpCount).toBeGreaterThan(0);
+				expect(result.eventItemHelpCount).toBeLessThanOrEqual(
+					result.total.normal * 0.12 + 1e-9,
+				);
+				expect(result.eventItemCount).toBeLessThanOrEqual(
+					result.eventItemHelpCount * 2 + 1e-9,
+				);
+				expect(result.bigBerryStrength).toBeCloseTo(
+					result.bigBerry1Strength * result.eventItemCount,
+				);
+			});
+
+			test("big berry increases berryTotalStrength", () => {
+				const iv = new PokemonIv({ pokemonName: "Natu", level: 25 });
+				const param = {
+					fieldBonus: 0,
+					fieldIndex: -1,
+					tapFrequencyAwake: AlwaysTap,
+					tapFrequencyAsleep: AlwaysTap,
+				};
+				const normal = new PokemonStrength(iv, createParam(param)).calculate();
+				const event = new PokemonStrength(
+					iv,
+					createParam({ ...param, event: event1 }),
+				).calculate();
+				expect(event.bigBerryStrength).toBeGreaterThan(0);
+				expect(event.berryTotalStrength).toBeGreaterThan(
+					normal.berryTotalStrength,
+				);
+			});
+
+			test("whistle brings no big berry", () => {
+				const iv = new PokemonIv({ pokemonName: "Mewtwo", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event: event1, period: whistlePeriod }),
+				).calculate();
+				expect(result.eventItemCount).toBe(0);
+				expect(result.bigBerryStrength).toBe(0);
+			});
+
+			test("fixed helps (period -10) bring no big berry", () => {
+				const iv = new PokemonIv({ pokemonName: "Mewtwo", level: 30 });
+				const result = new PokemonStrength(
+					iv,
+					createParam({ event: event1, period: -10 }),
+				).calculate();
+				expect(result.eventItemCount).toBe(0);
+				expect(result.bigBerryStrength).toBe(0);
+			});
+		});
 	});
 
 	describe("berry zone", () => {
@@ -1195,6 +1419,117 @@ describe("PokemonStrength", () => {
 			).calculate();
 			expect(normal.berryTotalStrength).toBeGreaterThan(0);
 			expect(zone.berryTotalStrength).toBe(normal.berryTotalStrength);
+		});
+
+		test("Berry Burst includes berry zone for psychic members only", () => {
+			const iv = new PokemonIv({ pokemonName: "Natu", level: 25 });
+			const team = {
+				species: 2,
+				members: [
+					{ type: "psychic" as const, level: 25 },
+					{ type: "fire" as const, level: 25 },
+					{ type: "steel" as const, level: 25 },
+					{ type: "psychic" as const, level: 25 },
+				],
+			};
+			const normal = calculateBerryBurstStrength(
+				iv,
+				team,
+				createParam({ fieldBonus: 0 }),
+				1,
+				1,
+				"Berry Burst",
+			);
+			const zone = calculateBerryBurstStrength(
+				iv,
+				team,
+				createParam({ fieldBonus: 0, berryZone: { psychic: 24 } }),
+				1,
+				1,
+				"Berry Burst",
+			);
+			const isPsychic = [true, true, false, false, true];
+			for (let i = 0; i < 5; i++) {
+				expect(zone.members[i].perBerry).toBe(
+					isPsychic[i]
+						? normal.members[i].perBerry * 1.24
+						: normal.members[i].perBerry,
+				);
+			}
+			expect(zone.total).toBeGreaterThan(normal.total);
+		});
+	});
+
+	describe("recipe usage", () => {
+		// recipeBonus 25%, recipeLevel 30 (+61%)
+		const inRecipeRate = 1.25 * 1.61;
+		const usage = (help: number, draw: number, plus: number, magnet: number) =>
+			createParam({
+				fieldBonus: 0,
+				recipeBonus: 25,
+				recipeLevel: 30,
+				recipeUsage: { help, draw, plus, magnet },
+			});
+
+		test("default values", () => {
+			expect(createParam({}).recipeUsage).toEqual({
+				help: 80,
+				draw: 80,
+				plus: 80,
+				magnet: 0,
+			});
+		});
+
+		test("help usage changes ingredient strength", () => {
+			const iv = new PokemonIv({ pokemonName: "Raichu", level: 30 });
+			const base = new PokemonStrength(iv, usage(0, 0, 0, 0)).calculate();
+			const full = new PokemonStrength(iv, usage(100, 0, 0, 0)).calculate();
+			const def = new PokemonStrength(iv, usage(80, 0, 0, 0)).calculate();
+			expect(base.ingStrength).toBeGreaterThan(0);
+			expect(full.ingStrength).toBeCloseTo(base.ingStrength * inRecipeRate);
+			expect(def.ingStrength).toBeCloseTo(
+				base.ingStrength * (inRecipeRate * 0.8 + 0.2),
+			);
+		});
+
+		test("mixed recipe ignores help usage", () => {
+			const iv = new PokemonIv({ pokemonName: "Raichu", level: 30 });
+			const p0 = createParam({
+				recipeBonus: 0,
+				recipeUsage: { help: 0, draw: 0, plus: 0, magnet: 0 },
+			});
+			const p100 = createParam({
+				recipeBonus: 0,
+				recipeUsage: { help: 100, draw: 0, plus: 0, magnet: 0 },
+			});
+			expect(new PokemonStrength(iv, p100).calculate().ingStrength).toBe(
+				new PokemonStrength(iv, p0).calculate().ingStrength,
+			);
+		});
+
+		test("draw usage changes Ingredient Draw S skill strength", () => {
+			const iv = new PokemonIv({ pokemonName: "Sandshrew", level: 30 });
+			expect(iv.pokemon.skill).toBe("Ingredient Draw S");
+			const base = new PokemonStrength(iv, usage(80, 0, 0, 0)).calculate();
+			const full = new PokemonStrength(iv, usage(80, 100, 100, 0)).calculate();
+			const other = new PokemonStrength(iv, usage(80, 0, 0, 100)).calculate();
+			expect(base.skillStrength).toBeGreaterThan(0);
+			expect(full.skillStrength).toBeCloseTo(base.skillStrength * inRecipeRate);
+			expect(other.skillStrength).toBe(base.skillStrength);
+		});
+
+		test("magnet usage changes Ingredient Magnet S skill strength", () => {
+			const iv = new PokemonIv({ pokemonName: "Slaking", level: 30 });
+			expect(iv.pokemon.skill).toBe("Ingredient Magnet S");
+			const base = new PokemonStrength(iv, usage(80, 100, 100, 0)).calculate();
+			const full = new PokemonStrength(
+				iv,
+				usage(80, 100, 100, 100),
+			).calculate();
+			const other = new PokemonStrength(iv, usage(80, 0, 0, 0)).calculate();
+			expect(base.skillStrength).toBeGreaterThan(0);
+			expect(full.skillStrength).toBeCloseTo(base.skillStrength * inRecipeRate);
+			expect(other.skillStrength).toBe(base.skillStrength);
 		});
 	});
 

@@ -1,8 +1,7 @@
-import { PokemonBoxItem } from "../PokemonBox";
-import PokemonIv from "../PokemonIv";
 import { deserializeStrengthParameter } from "../StrengthParameter";
 import { simulateTeam } from "./Simulate";
 import {
+	deserializeMemberInput,
 	serializeMemberResult,
 	type TeamSimulationRequest,
 	type TeamSimulationResponse,
@@ -27,16 +26,15 @@ self.addEventListener(
 		const { requestId, members, param } = event.data;
 
 		try {
-			const boxItems = members.map((serializedIv) =>
-				serializedIv === null
-					? undefined
-					: new PokemonBoxItem(PokemonIv.deserialize(serializedIv)),
+			const inputs = members.map((m) =>
+				m === null ? undefined : deserializeMemberInput(m),
 			);
 			const parameter = deserializeStrengthParameter(param);
-			const result = simulateTeam(boxItems, parameter);
+			const result = simulateTeam(inputs, parameter);
 
 			const response: TeamSimulationResponse = {
 				requestId,
+				total: result.total,
 				members: result.members.map((m) =>
 					m ? serializeMemberResult(m) : undefined,
 				),
@@ -45,6 +43,14 @@ self.addEventListener(
 		} catch (e) {
 			const response: TeamSimulationResponse = {
 				requestId,
+				total: {
+					totalStrength: 0,
+					berryTotalStrength: 0,
+					berryStrength: 0,
+					bigBerryStrength: 0,
+					ingStrength: 0,
+					skillStrength: 0,
+				},
 				members: [],
 				error: e instanceof Error ? e.message : String(e),
 			};

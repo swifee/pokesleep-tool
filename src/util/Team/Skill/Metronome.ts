@@ -20,6 +20,7 @@ export const MetronomeCandidates: Readonly<MainSkillName[]> = [
 	"Charge Strength S (Random)",
 	"Charge Strength S (Stockpile)",
 	"Cooking Assist S (Bulk Up)",
+	"Cooking Advance S (Mystical Fire)",
 	"Cooking Power-Up S",
 	"Cooking Power-Up S (Minus)",
 	"Dream Shard Magnet S",
@@ -36,6 +37,7 @@ export const MetronomeCandidates: Readonly<MainSkillName[]> = [
 	"Ingredient Magnet S",
 	"Ingredient Magnet S (Plus)",
 	"Ingredient Magnet S (Present)",
+	"Skillful Help S",
 	"Tasty Chance S",
 ];
 

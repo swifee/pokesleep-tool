@@ -25,6 +25,7 @@ export const ingredientStrength: { [ing in IngredientName]: number } = {
 	coffee: 153,
 	pumpkin: 250,
 	avocado: 162,
+	nuts: 112,
 	unknown: 0,
 	unknown1: 0,
 	unknown2: 0,
@@ -42,17 +43,6 @@ export const averageIngredientStrength: number = (() => {
 	const total = ingredients.reduce((sum, [, strength]) => sum + strength, 0);
 	return total / ingredients.length;
 })();
-
-export type IngredientType = "AAA" | "AAB" | "AAC" | "ABA" | "ABB" | "ABC";
-
-export const IngredientTypes: IngredientType[] = [
-	"AAA",
-	"AAB",
-	"AAC",
-	"ABA",
-	"ABB",
-	"ABC",
-];
 
 export interface RpStrengthResult {
 	rp: number;
@@ -344,7 +334,10 @@ class PokemonRp {
 			if (skill === "Energy for Everyone S") {
 				return [1120, 1593, 2197, 3033, 4187, 5785][level - 1];
 			}
-			if (skill === "Cooking Assist S (Bulk Up)") {
+			if (
+				skill === "Cooking Assist S (Bulk Up)" ||
+				skill === "Cooking Advance S (Mystical Fire)"
+			) {
 				return [1144, 1627, 2244, 3098, 4277, 5910, 7596][level - 1];
 			}
 			if (skill === "Energy for Everyone S (Berry Juice)") {

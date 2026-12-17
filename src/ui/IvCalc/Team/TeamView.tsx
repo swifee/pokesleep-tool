@@ -19,15 +19,15 @@ const TeamView = React.memo(
 		dispatch: (action: IvAction) => void;
 	}) => {
 		const [chartWidth, chartRef] = useElementWidth();
+		const team = state.teams[state.teamIndex];
 		const activeMembers = React.useMemo(
-			() => state.teamMembers.map((m) => (m?.enabled ? m.item : undefined)),
-			[state.teamMembers],
+			() => (team?.members ?? []).map((m) => (m?.enabled ? m : undefined)),
+			[team],
 		);
-		const {
-			result: results,
-			loading,
-			error,
-		} = useTeamSimulation(activeMembers, state.parameter);
+		const { result, loading, error } = useTeamSimulation(
+			activeMembers,
+			state.parameter,
+		);
 
 		return (
 			<StyledDiv>
@@ -48,12 +48,19 @@ const TeamView = React.memo(
 						{error}
 					</div>
 				)}
-				<DailyView results={results.members} />
+				<DailyView
+					total={result.total}
+					results={result.members}
+					param={state.parameter}
+					dispatch={dispatch}
+				/>
 				<div className="chart" ref={chartRef}>
-					<MemberStrengthChart width={chartWidth} results={results.members} />
+					<MemberStrengthChart width={chartWidth} results={result.members} />
 				</div>
-				<TeamParameterPanel state={state} dispatch={dispatch} />
-				<MemberList state={state} dispatch={dispatch} />
+				<div className="footer">
+					<TeamParameterPanel state={state} dispatch={dispatch} />
+					<MemberList state={state} dispatch={dispatch} />
+				</div>
 			</StyledDiv>
 		);
 	},
@@ -61,6 +68,10 @@ const TeamView = React.memo(
 
 const StyledDiv = styled("div")({
 	position: "relative",
+	// Fill the viewport below the sticky tab header
+	display: "flex",
+	flexDirection: "column",
+	minHeight: "calc(100dvh)",
 	"& > .loading": {
 		position: "absolute",
 		top: 0,
@@ -72,6 +83,14 @@ const StyledDiv = styled("div")({
 		"& > svg": {
 			userSelect: "none",
 		},
+	},
+	"& > .footer": {
+		position: "sticky",
+		bottom: 15,
+		marginTop: "auto",
+		zIndex: 1,
+		background: "#f9f9f9",
+		paddingBottom: "env(safe-area-inset-bottom)",
 	},
 });
 

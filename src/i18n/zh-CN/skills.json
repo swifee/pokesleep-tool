@@ -2,7 +2,7 @@
 	"skills": {
 		"Ingredient Magnet S": {
 			"name": "食材获取S",
-			"strength": "技能获取的食材假定作为剩余食材进行计算。",
+			"strength": "技能获取的食材的$t(strength2)是使用$t(recipe usage)的设定值来计算的。",
 			"desc": "随机获得食材。",
 			"detail": "从曾经获得过的食材中均等获取3种。"
 		},
@@ -146,7 +146,7 @@
 		},
 		"Helper Boost": {
 			"name": "帮手加速",
-			"strength": "显示为1只宝可梦的帮手次数 (有 3 只同类型宝可梦的情况) 。$t(other member calculation)",
+			"strength": "$t(other member calculation)",
 			"desc": "队伍中的所有宝可梦会立刻完成帮忙。满足特定条件时，效果会进一步提升。",
 			"detail": "帮忙宝可梦可超过$t(carry limit)，最多持有999个树果·食材。"
 		},
@@ -182,7 +182,7 @@
 		},
 		"Ingredient Draw S": {
 			"name": "食材精选S",
-			"strength": "技能获取的食材是通过将$t(recipe bonus)应用于$t(strength2)来计算的。",
+			"strength": "技能获取的食材的$t(strength2)是使用$t(recipe usage)的设定值来计算的。",
 			"desc": "从<ingredients/>中选取1种，依技能等级获得对应数量的食材。",
 			"detail": "尚未发现的食材也会参与抽签。"
 		},
@@ -229,6 +229,22 @@
 			"strength": "",
 			"desc": "增加卡比兽能量的同时，还会在营地展开“树果领域”。",
 			"detail": "通过精神冲击 (树果领域) 展开“树果领域”期间，通过芒芒果 (超能力属性) 获得的能量会提升。"
+		},
+		"Cooking Advance S": {
+			"name": "料理跃进S",
+			"strength": ""
+		},
+		"Cooking Advance S (Mystical Fire)": {
+			"name": "魔法火焰 (料理跃进S)",
+			"strength": "",
+			"desc": "增加下一次料理时的锅子容量。不仅如此，料理漂亮成功的概率还会稍微提升。",
+			"detail": "$t(skills.Tasty Chance S.detail)"
+		},
+		"Skillful Help S": {
+			"name": "帮手照应S",
+			"strength": "$t(skills.Extra Helpful S.strength)",
+			"desc": "$t(skills.Extra Helpful S.desc)幸运的话，该宝可梦将会获得主技能可发动加成。",
+			"detail": "包括自己在内随机选择目标。不受$t(expert mode)和$t(event bonus)引起的树果·食材数量变化的影响。"
 		},
 		"unknown": {
 			"name": "(未知)",

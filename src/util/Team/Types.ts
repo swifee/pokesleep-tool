@@ -22,6 +22,15 @@ export interface SimulationEvent {
 }
 
 /**
+ * Input for a single team member passed to {@link simulateTeam}.
+ */
+export interface TeamMemberInput {
+	iv: PokemonIv;
+	/** Whether this member is set to sneaky snacking. */
+	sneakySnacking: boolean;
+}
+
+/**
  * Bundles a member's immutable profile with its mutable simulation progress.
  */
 export interface TeamMember {
@@ -37,6 +46,8 @@ export interface TeamMember {
 export interface TeamContext {
 	/** Per-member profile and progress bundles (same order as the active members array). */
 	readonly members: TeamMember[];
+	/** Night Cap Pikachu profile and progress bundles */
+	readonly nightCapPikachu: TeamMember | undefined;
 	/** Immutable team-level configuration. */
 	readonly teamProfile: TeamProfile;
 	/** Mutable team-level simulation state, updated in place. */
@@ -61,6 +72,8 @@ export interface TeamProfile {
  * Mutable team-level simulation state, updated in place during the simulation loop
  */
 export interface TeamProgress {
+	/** Whether the team is currently sleeping. */
+	sleeping: boolean;
 	/** Extended pot size */
 	potExtended: number;
 	/** Accumulated Extra Tasty rate bonus (percentage points) */
@@ -102,8 +115,25 @@ export interface TeamMemberStrengthResult extends SkillMetrics {
  * aggregated total across all active members.
  */
 export interface TeamStrengthResult {
-	/** Per-slot results; undefined for empty slots. */
+	/** Total strength result. */
+	total: TeamTotalStrengthResult;
+	/**
+	 * Per-slot results; undefined for empty slots.
+	 * Night Cap Pikachu's result is appended after the slots if simulated.
+	 */
 	members: (TeamMemberStrengthResult | undefined)[];
+}
+
+/**
+ * Total strength result.
+ */
+export interface TeamTotalStrengthResult {
+	totalStrength: number;
+	berryTotalStrength: number;
+	berryStrength: number;
+	bigBerryStrength: number;
+	ingStrength: number;
+	skillStrength: number;
 }
 
 /**
@@ -172,6 +202,8 @@ export interface MemberProfile {
 	maxSkillCount: 1 | 2;
 	/** Whether this member's energy is treated as always full (100), skipping all energy gain/loss. */
 	isEnergyAlwaysFull: boolean;
+	/** Whether this member is set to sneaky snacking. */
+	sneakySnacking: boolean;
 	/** Per-family skill handler instance, holding any pre-computed per-trigger skill state. */
 	skill: Skill;
 }
@@ -184,8 +216,6 @@ export interface MemberProgress extends SkillMetrics {
 	energy: number;
 	/** Absolute time (seconds) of the last energy recovery. */
 	lastRecoverySec: number;
-	/** Whether the member is currently sleeping. */
-	sleeping: boolean;
 	/**
 	 * Absolute time (seconds) when the next help will complete.
 	 * -1 is a sentinel meaning "not yet scheduled"; it is computed lazily

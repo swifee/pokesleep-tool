@@ -402,64 +402,41 @@ function getSkillValueText(
 	t: typeof i18next.t,
 ): [React.ReactNode, React.ReactNode] {
 	const skill: MainSkillName = strength.pokemonIv.versatileSkill;
+	const text = getValuePerSkillText(skill, "unit", t);
+	if (text === null) {
+		return [null, null];
+	}
 
 	if (skill.startsWith("Charge Energy")) {
-		return getChargeEnergyValueText(strength, skillLevel, t);
+		return getChargeEnergyValueText(strength, skillLevel, text, t);
 	}
 	if (
 		skill.startsWith("Charge Strength") ||
 		skill === "Berry Zone (Psystrike)"
 	) {
-		return getChargeStrengthValueText(strength, skillLevel, t);
+		return getChargeStrengthValueText(strength, skillLevel, text, t);
 	}
 	if (
 		skill.startsWith("Ingredient Magnet S") ||
 		skill.startsWith("Ingredient Draw S") ||
 		skill.startsWith("Cooking Assist")
 	) {
-		return getIngredientGetValueText(strength, skillLevel, t);
+		return getIngredientGetValueText(strength, skillLevel, text, t);
 	}
 	if (skill.startsWith("Dream Shard Magnet")) {
-		return getDreamShardMagnetValueText(strength, skillLevel, t);
+		return getDreamShardMagnetValueText(strength, skillLevel, text, t);
 	}
-	if (skill === "Energizing Cheer S") {
+	if (
+		skill.startsWith("Energizing Cheer S") ||
+		skill.startsWith("Energy for Everyone S")
+	) {
 		const val = getSkillValue(skill, skillLevel);
-		return getEnergyRecoveryValueText(
-			val,
-			skillLevel,
-			t,
-			t("nature effect.Energy recovery"),
-		);
-	}
-	if (skill === "Energizing Cheer S (Heal Pulse)") {
-		const val = getSkillValue(skill, skillLevel);
-		return getEnergyRecoveryValueText(val, skillLevel, t, t("e4e per pokemon"));
-	}
-	if (skill.startsWith("Energy for Everyone S")) {
-		const val = getSkillValue(skill, skillLevel);
-		return getEnergyRecoveryValueText(val, skillLevel, t, t("e4e per pokemon"));
-	}
-	if (skill.startsWith("Cooking Power-Up S")) {
-		return getNormalSkillValueText(t, t("pot size power up"));
-	}
-	if (skill === "Tasty Chance S") {
-		return getNormalSkillValueText(t, t("tasty chance increase"));
-	}
-	if (skill === "Extra Helpful S") {
-		return getNormalSkillValueText(t, t("help count"));
-	}
-	if (skill === "Helper Boost") {
-		return getNormalSkillValueText(t, t("help count per pokemon"));
+		return getEnergyRecoveryValueText(val, text, t);
 	}
 	if (skill.startsWith("Berry Burst")) {
-		return getBerryBurstValueText(
-			strength,
-			skillLevel,
-			t,
-			t("berry strength per berry burst"),
-		);
+		return getBerryBurstValueText(strength, skillLevel, text, t);
 	}
-	return [null, null];
+	return [text, null];
 }
 
 function getSkillValueText2(
@@ -469,6 +446,7 @@ function getSkillValueText2(
 ): [React.ReactNode, React.ReactNode] {
 	const skill: MainSkillName = strength.pokemonIv.pokemon.skill;
 
+	// Skills whose label differs from unit2 in skills.json
 	if (skill === "Ingredient Draw S (Super Luck)") {
 		return getSuperLuckShardText(
 			strength,
@@ -477,61 +455,57 @@ function getSkillValueText2(
 			t("expected dream shard"),
 		);
 	}
-	if (skill === "Ingredient Magnet S (Plus)") {
-		return getPlusValueText(strength, skillLevel, t);
-	}
 	if (skill === "Ingredient Magnet S (Present)") {
 		return getPresentValueText(strength, skillLevel, t);
 	}
-	if (skill === "Energizing Cheer S (Heal Pulse)") {
-		return getNormalSkillValueText(t, t("help count per pokemon"));
+	if (skill === "Energy for Everyone S (Berry Juice)") {
+		return [t("value per skill", { value: t("expected berry juice") }), null];
 	}
-	if (skill === "Versatile") {
-		return getVersatileCandyValueText(t);
+
+	const text = getValuePerSkillText(skill, "unit2", t);
+	if (text === null) {
+		return [null, null];
+	}
+	if (skill === "Ingredient Magnet S (Plus)") {
+		return getPlusValueText(strength, skillLevel, text, t);
 	}
 	if (skill === "Cooking Power-Up S (Minus)") {
 		const val = getSkillSubValue(skill, skillLevel);
-		return getEnergyRecoveryValueText(
-			val,
-			skillLevel,
-			t,
-			t("nature effect.Energy recovery"),
-		);
-	}
-	if (skill === "Energy for Everyone S (Berry Juice)") {
-		return getNormalSkillValueText(t, t("expected berry juice"));
+		return getEnergyRecoveryValueText(val, text, t);
 	}
 	if (skill === "Energy for Everyone S (Lunar Blessing)") {
-		return getBerryBurstValueText(
-			strength,
-			skillLevel,
-			t,
-			t("berry strength per berry burst"),
-		);
-	}
-	if (skill === "Cooking Assist S (Bulk Up)") {
-		return getNormalSkillValueText(t, t("tasty chance increase"));
+		return getBerryBurstValueText(strength, skillLevel, text, t);
 	}
 	if (skill === "Dream Shard Magnet S (Aura Sphere)") {
-		return getChargeStrengthValueText(strength, skillLevel, t);
+		return getChargeStrengthValueText(strength, skillLevel, text, t);
 	}
-	if (skill === "Berry Zone (Psystrike)") {
-		return getNormalSkillValueText(t, t("berry zone increase rate"));
-	}
-	return [null, null];
+	return [text, null];
+}
+
+/**
+ * Returns "{{unit}} per skill" text for the given skill.
+ * @param skill Main skill name.
+ * @param key Key of the unit in `skills.json`.
+ * @param t Translation function.
+ * @returns Text, or null if the skill doesn't have the unit.
+ */
+function getValuePerSkillText(
+	skill: MainSkillName,
+	key: "unit" | "unit2",
+	t: typeof i18next.t,
+): string | null {
+	const unit = t(`skills.${skill}.${key}`, { defaultValue: "" });
+	return unit === "" ? null : t("value per skill", { value: unit });
 }
 
 function getChargeEnergyValueText(
 	strength: PokemonStrength,
 	skillLevel: number,
+	text: string,
 	t: typeof i18next.t,
 ): [React.ReactNode, React.ReactNode] {
 	const iv = strength.pokemonIv;
 	const skill: MainSkillName = strength.pokemonIv.versatileSkill;
-
-	const text = t("value per skill", {
-		value: t("nature effect.Energy recovery"),
-	});
 	const val = getSkillValue(skill, skillLevel);
 	return [
 		<>
@@ -577,12 +551,12 @@ function getChargeEnergyValueText(
 function getChargeStrengthValueText(
 	strength: PokemonStrength,
 	skillLevel: number,
+	text: string,
 	t: typeof i18next.t,
 ): [React.ReactNode, React.ReactNode] {
 	const param = strength.parameter;
 	const skill: MainSkillName = strength.pokemonIv.versatileSkill;
 
-	const text = t("value per skill", { value: t("strength2") });
 	let detail: React.ReactNode = null;
 	if (skill === "Charge Strength S (Random)") {
 		const [min, max] = getSkillRange(skill, skillLevel);
@@ -640,6 +614,7 @@ function getChargeStrengthValueText(
 function getIngredientGetValueText(
 	strength: PokemonStrength,
 	skillLevel: number,
+	text: string,
 	t: typeof i18next.t,
 ): [React.ReactNode, React.ReactNode] {
 	const param = strength.parameter;
@@ -657,7 +632,6 @@ function getIngredientGetValueText(
 		throw new Error(`invalid skill: ${skill}`);
 	}
 
-	const text = t("value per skill", { value: t("ing count") });
 	if (ingBonus === 1) {
 		return [text, null];
 	}
@@ -676,6 +650,7 @@ function getIngredientGetValueText(
 function getDreamShardMagnetValueText(
 	strength: PokemonStrength,
 	skillLevel: number,
+	text: string,
 	t: typeof i18next.t,
 ): [React.ReactNode, React.ReactNode] {
 	const param = strength.parameter;
@@ -683,7 +658,6 @@ function getDreamShardMagnetValueText(
 
 	const bonus = getEventBonus(param.event, param.customEventBonus);
 	const shardBonus = bonus.dreamShard;
-	const text = t("value per skill", { value: t("dream shard") });
 	if (
 		skill === "Dream Shard Magnet S" ||
 		skill === "Dream Shard Magnet S (Aura Sphere)"
@@ -765,9 +739,9 @@ function getSuperLuckShardText(
 function getPlusValueText(
 	strength: PokemonStrength,
 	skillLevel: number,
+	text: string,
 	t: typeof i18next.t,
 ): [React.ReactNode, React.ReactNode] {
-	const text = t("value per skill", { value: t("additional ingredients") });
 	const param = strength.parameter;
 	const bonus = getEventBonus(param.event, param.customEventBonus);
 	const ingBonus = Math.max(bonus.ingredientMagnet, bonus.skillIngredient);
@@ -829,20 +803,11 @@ function getPresentValueText(
 	];
 }
 
-function getVersatileCandyValueText(
-	t: typeof i18next.t,
-): [React.ReactNode, React.ReactNode] {
-	const text = t("value per skill", { value: t("candy") });
-	return [text, null];
-}
-
 function getEnergyRecoveryValueText(
 	value: number,
-	_skillLevel: number,
+	text: string,
 	t: typeof i18next.t,
-	valueText: string,
 ): [React.ReactNode, React.ReactNode] {
-	const text = t("value per skill", { value: valueText });
 	return [
 		<>
 			{text}
@@ -876,11 +841,9 @@ function getEnergyRecoveryValueText(
 function getBerryBurstValueText(
 	strength: PokemonStrength,
 	skillLevel: number,
+	text: string,
 	t: typeof i18next.t,
-	valueText: string,
 ): [React.ReactNode, React.ReactNode] {
-	const text = t("value per skill", { value: valueText });
-
 	const param = strength.parameter;
 	const bonus = getEventBonus(param.event, param.customEventBonus).berryBurst;
 	const result = calculateBerryBurstStrength(
@@ -932,13 +895,6 @@ function getBerryBurstValueText(
 	];
 }
 
-function getNormalSkillValueText(
-	t: typeof i18next.t,
-	valueText: string,
-): [React.ReactNode, React.ReactNode] {
-	return [t("value per skill", { value: valueText }), null];
-}
-
 function getConfigHtml(
 	strength: PokemonStrength,
 	dispatch: React.Dispatch<IvAction>,
@@ -949,6 +905,10 @@ function getConfigHtml(
 
 	if (iv.pokemon.skill === "Energizing Cheer S (Heal Pulse)") {
 		return getLatiTwinsConfigHtml(strength, dispatch, t);
+	}
+
+	if (iv.pokemon.skill === "Helper Boost") {
+		return getHelperBoostConfigHtml(strength, dispatch, t);
 	}
 
 	if (
@@ -994,6 +954,42 @@ function getLatiTwinsConfigHtml(
 				size="small"
 				onChange={onLatiTwinsChange}
 			/>
+		</section>
+	);
+}
+
+function getHelperBoostConfigHtml(
+	strength: PokemonStrength,
+	dispatch: React.Dispatch<IvAction>,
+	t: typeof i18next.t,
+): React.ReactElement {
+	const settings = strength.parameter;
+	const onSpeciesChange = (value: string) => {
+		dispatch({
+			type: "changeParameter",
+			payload: {
+				parameter: {
+					...settings,
+					helperBoostSpecies: parseInt(value, 10),
+				},
+			},
+		});
+	};
+
+	return (
+		<section style={{ marginTop: "0.5rem" }}>
+			<span className="lbl">{t("different species")}:</span>
+			<SelectEx
+				value={settings.helperBoostSpecies.toString()}
+				sx={{ padding: "0 0.5rem" }}
+				onChange={onSpeciesChange}
+			>
+				{[1, 2, 3, 4, 5].map((n) => (
+					<MenuItem key={n} dense value={n.toString()}>
+						{n}
+					</MenuItem>
+				))}
+			</SelectEx>
 		</section>
 	);
 }

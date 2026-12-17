@@ -1,11 +1,11 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test, vi } from "vitest";
-import Nature from "./Nature";
+import Nature from "../Nature";
+import PokemonIv from "../PokemonIv";
+import SubSkill from "../SubSkill";
+import SubSkillList from "../SubSkillList";
 import { PokemonBoxItem } from "./PokemonBox";
 import BoxFilterConfig from "./PokemonBoxFilter";
-import PokemonIv from "./PokemonIv";
-import SubSkill from "./SubSkill";
-import SubSkillList from "./SubSkillList";
 
 // Mock translation function
 const mockT = vi.fn((key: string) => {
@@ -228,6 +228,42 @@ describe("BoxFilterConfig", () => {
 			expect(filtered2.length).toBe(2);
 		});
 
+		test("filters by favorite", () => {
+			const iv = new PokemonIv({ pokemonName: "Pikachu" });
+			// bit 0: yellow, bit 1: green, bit 4: pink
+			const items = [
+				new PokemonBoxItem(iv, "None"),
+				new PokemonBoxItem(iv, "Yellow", "f1"),
+				new PokemonBoxItem(iv, "Green", "f2"),
+				new PokemonBoxItem(iv, "YellowPink", "fh"), // 17
+			];
+			const names = (config: BoxFilterConfig) =>
+				config.filter(items, false, mockT).map((x) => x.nickname);
+
+			// any favorite
+			expect(names(new BoxFilterConfig({ favorite: true }))).toEqual([
+				"Yellow",
+				"Green",
+				"YellowPink",
+			]);
+			// the color
+			expect(
+				names(new BoxFilterConfig({ favorite: true, favoriteColor: "yellow" })),
+			).toEqual(["Yellow", "YellowPink"]);
+			expect(
+				names(new BoxFilterConfig({ favorite: true, favoriteColor: "pink" })),
+			).toEqual(["YellowPink"]);
+			expect(
+				names(new BoxFilterConfig({ favorite: true, favoriteColor: "red" })),
+			).toEqual([]);
+			// the color is ignored when favorite is false
+			expect(
+				names(
+					new BoxFilterConfig({ favorite: false, favoriteColor: "yellow" }),
+				),
+			).toHaveLength(4);
+		});
+
 		test("filters by main skill (Toxel with evolved=true, Amped nature)", () => {
 			const config = new BoxFilterConfig({
 				mainSkillNames: ["Ingredient Magnet S"],
@@ -447,6 +483,41 @@ describe("BoxFilterConfig", () => {
 			expect(filtered[0].nickname).toBe("SpeedDown");
 		});
 
+		test("filters by mint", () => {
+			const iv1 = new PokemonIv({
+				pokemonName: "Pikachu",
+				nature: new Nature("Bold", true),
+			});
+			const iv2 = new PokemonIv({
+				pokemonName: "Pikachu",
+				nature: new Nature("Bold"),
+			});
+			const iv3 = new PokemonIv({
+				pokemonName: "Pikachu",
+				nature: new Nature("Adamant", true),
+			});
+			const items = [
+				new PokemonBoxItem(iv1, "BoldMint"),
+				new PokemonBoxItem(iv2, "Bold"),
+				new PokemonBoxItem(iv3, "AdamantMint"),
+			];
+
+			const mint = new BoxFilterConfig({ mint: true });
+			expect(mint.filter(items, false, mockT).map((x) => x.nickname)).toEqual([
+				"BoldMint",
+				"AdamantMint",
+			]);
+
+			// up/down effects are matched by the original nature
+			const mintUp = new BoxFilterConfig({
+				mint: true,
+				upNature: "Energy recovery",
+			});
+			expect(mintUp.filter(items, false, mockT).map((x) => x.nickname)).toEqual(
+				["BoldMint"],
+			);
+		});
+
 		test("combines multiple filters (all must pass)", () => {
 			const config = new BoxFilterConfig({
 				filterTypes: ["electric"],
@@ -598,6 +669,11 @@ describe("BoxFilterConfig", () => {
 
 		test("returns false when shiny is true", () => {
 			const config = new BoxFilterConfig({ shiny: true });
+			expect(config.isEmpty).toBe(false);
+		});
+
+		test("returns false when favorite is true", () => {
+			const config = new BoxFilterConfig({ favorite: true });
 			expect(config.isEmpty).toBe(false);
 		});
 

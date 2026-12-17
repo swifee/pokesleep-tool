@@ -1,7 +1,7 @@
 import type { IngredientName } from "../data/pokemons";
 import Nature from "./Nature";
+import type { IngredientType } from "./PokemonIv";
 import PokemonIv from "./PokemonIv";
-import type { IngredientType } from "./PokemonRp";
 import SubSkill from "./SubSkill";
 import SubSkillList from "./SubSkillList";
 
@@ -291,6 +291,10 @@ function convertIngName(val: string): IngredientName {
 		case "嫩亮酪梨":
 		case "つやつやアボカド":
 			return "avocado";
+		case "Snackable Nuts":
+		case "一口堅果":
+		case "ひとくちナッツ":
+			return "nuts";
 		case "":
 			return "unknown";
 		default:
@@ -302,6 +306,7 @@ function fixName(name: string): string {
 	return name
 		.replace(" (Alolan Form)", " (Alola)")
 		.replace(" (Paldean Form)", " (Paldea)")
+		.replace(" (Hisuian Form)", " (Hisui)")
 		.replace(" (Amped Form)", " (Amped)")
 		.replace(" (Low Key Form)", " (Low Key)");
 }
