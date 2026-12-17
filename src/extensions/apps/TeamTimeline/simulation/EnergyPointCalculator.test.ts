@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import pokemons from "../../../../data/pokemons";
 import { getBerryStrength } from "../../../../util/Berry";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import type {
 	DailySummary,

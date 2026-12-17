@@ -1,6 +1,6 @@
 import type { IngredientName, PokemonType } from "../../../../data/pokemons";
 import { getBerryStrength } from "../../../../util/Berry";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import { recipeLevelBonus } from "../../../../util/PokemonStrength";
 import { MAX_RECIPE_LEVEL, MIN_RECIPE_LEVEL } from "../types/CookingTypes";
 import type {

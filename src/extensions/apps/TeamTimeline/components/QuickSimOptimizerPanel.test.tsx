@@ -10,7 +10,7 @@ import {
 	type IngredientName,
 	IngredientNames,
 } from "../../../../data/pokemons";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { createDefaultCookingSettings } from "../types/CookingTypes";
 import type {
@@ -91,7 +91,12 @@ function createBox(count: number): PokemonBox {
 	return new PokemonBox(
 		NAMES.slice(0, count).map(
 			(name, index) =>
-				new PokemonBoxItem(new PokemonIv({ pokemonName: name }), "", index + 1),
+				new PokemonBoxItem(
+					new PokemonIv({ pokemonName: name }),
+					"",
+					"",
+					index + 1,
+				),
 		),
 	);
 }
@@ -506,7 +511,12 @@ describe("QuickSimOptimizerPanel", () => {
 			"Gengar",
 		].map(
 			(name, index) =>
-				new PokemonBoxItem(new PokemonIv({ pokemonName: name }), "", index + 1),
+				new PokemonBoxItem(
+					new PokemonIv({ pokemonName: name }),
+					"",
+					"",
+					index + 1,
+				),
 		);
 		runOptimizationMock.mockResolvedValue(createResult(6));
 		renderPanel(6, { box: new PokemonBox(items) });

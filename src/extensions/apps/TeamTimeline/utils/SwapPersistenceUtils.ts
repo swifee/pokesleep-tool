@@ -1,5 +1,6 @@
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
+import { deserializeBoxItem } from "../../../../util/Box/PokemonBox";
 import { type PokemonSwap, SWAP_NONE_POKEMON_ID } from "../types/TimeSlotTypes";
 import { findBestMatchingBoxItem } from "./BoxItemMatchingUtils";
 
@@ -19,7 +20,7 @@ function buildSerializedToIdsMap(box: PokemonBox): Map<string, number[]> {
  * 同じポケモンを何度も入れ替える設定（繰り返し）があるため、結果はキャッシュする。
  */
 function createFuzzyIdResolver(
-	box: PokemonBox,
+	_box: PokemonBox,
 	fuzzyCandidates: readonly PokemonBoxItem[],
 ): (serialized: string) => number | null {
 	const cache = new Map<string, number | null>();
@@ -28,7 +29,7 @@ function createFuzzyIdResolver(
 		if (cached !== undefined) {
 			return cached;
 		}
-		const reference = box.deserializeItem(serialized);
+		const reference = deserializeBoxItem(serialized);
 		const matched =
 			reference === null
 				? null

@@ -5,8 +5,8 @@
 
 import { ggexFieldIndex } from "../../../../data/fields";
 import type { IngredientName } from "../../../../data/pokemons";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import { getSkillValue, type MainSkillName } from "../../../../util/MainSkill";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
 import type { IngredientResult } from "../types/TimeSlotTypes";
 import { getEffectiveMainSkillName } from "../utils/TimelinePokemonUtils";
 import { calculateWeightedEfficiency } from "./EnergyCalculator";

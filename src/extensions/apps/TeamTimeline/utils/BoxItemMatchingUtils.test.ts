@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import Nature from "../../../../util/Nature";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
 import PokemonIv, { type PokemonIvProps } from "../../../../util/PokemonIv";
 import SubSkill, { type SubSkillType } from "../../../../util/SubSkill";
 import SubSkillList from "../../../../util/SubSkillList";
@@ -40,7 +40,7 @@ function createIv(overrides: Partial<PokemonIvProps> = {}): PokemonIv {
 }
 
 function createItem(iv: PokemonIv, id: number, nickname = ""): PokemonBoxItem {
-	return new PokemonBoxItem(iv, nickname, id);
+	return new PokemonBoxItem(iv, nickname, "", id);
 }
 
 function score(

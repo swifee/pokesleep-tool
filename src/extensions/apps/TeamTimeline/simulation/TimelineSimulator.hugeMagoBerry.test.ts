@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getBigBerryRate } from "../../../../data/BigBerry";
 import { loadHelpEventBonus } from "../../../../data/events";
 import { getBerryStrength } from "../../../../util/Berry";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { calcBerryStrengthBonus } from "../../../../util/PokemonStrength";
 import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes";
@@ -27,6 +27,7 @@ function createPikachu(): PokemonBoxItem {
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName: "Pikachu", level: 50 }),
 		undefined,
+		"",
 		PIKACHU_ID,
 	);
 }
@@ -36,6 +37,7 @@ function createNatu(): PokemonBoxItem {
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName: "Natu", level: 50 }),
 		undefined,
+		"",
 		NATU_ID,
 	);
 }
@@ -45,6 +47,7 @@ function createMewtwo(): PokemonBoxItem {
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName: "Mewtwo", level: 50, skillLevel: 6 }),
 		undefined,
+		"",
 		MEWTWO_ID,
 	);
 }

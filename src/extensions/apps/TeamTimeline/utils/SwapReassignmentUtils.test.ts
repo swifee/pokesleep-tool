@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	type PokemonSwap,
@@ -9,7 +9,7 @@ import {
 import { isSwapReassignment } from "./SwapReassignmentUtils";
 
 function createItem(pokemonName: string, id: number): PokemonBoxItem {
-	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", id);
+	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", "", id);
 }
 
 describe("SwapReassignmentUtils", () => {

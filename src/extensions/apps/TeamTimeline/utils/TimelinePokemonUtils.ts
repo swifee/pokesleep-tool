@@ -1,5 +1,5 @@
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type { MainSkillName } from "../../../../util/MainSkill";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
 import type PokemonIv from "../../../../util/PokemonIv";
 
 /**
@@ -58,5 +58,5 @@ export function normalizeTimelinePokemon(
 		return pokemon;
 	}
 
-	return new PokemonBoxItem(normalizedIv, pokemon.nickname, pokemon.id);
+	return new PokemonBoxItem(normalizedIv, pokemon.nickname, "", pokemon.id);
 }

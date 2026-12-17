@@ -15,7 +15,7 @@
  *   キャッシュし、食材の配分ごとに料理だけを再計算する。
  */
 
-import type PokemonBox from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
 import type { StrengthParameter } from "../../../../util/PokemonStrength";
 import type { CookingSimulationSettings } from "../types/CookingTypes";
 import type {

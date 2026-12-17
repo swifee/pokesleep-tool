@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type PokemonBox from "../../../util/PokemonBox";
+import type PokemonBox from "../../../util/Box/PokemonBox";
 import TeamTimelineApp from "./TeamTimelineApp";
 
 vi.mock("react-i18next", () => ({

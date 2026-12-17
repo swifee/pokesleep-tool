@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { STORAGE_KEY_TEAM_SETS } from "../TeamTimelineState";
 import {

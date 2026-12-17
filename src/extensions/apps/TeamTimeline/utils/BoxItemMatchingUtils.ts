@@ -12,8 +12,9 @@
  * 未設定なら、その属性は分母にも分子にも入れない。
  */
 
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
+import { deserializeBoxItem } from "../../../../util/Box/PokemonBox";
 import type PokemonIv from "../../../../util/PokemonIv";
 import type SubSkill from "../../../../util/SubSkill";
 
@@ -440,7 +441,7 @@ export function resolveDistinctBoxItems(
 		if (serialized === null || resolved[index] !== null) {
 			return;
 		}
-		const reference = box.deserializeItem(serialized);
+		const reference = deserializeBoxItem(serialized);
 		if (reference === null) {
 			return;
 		}

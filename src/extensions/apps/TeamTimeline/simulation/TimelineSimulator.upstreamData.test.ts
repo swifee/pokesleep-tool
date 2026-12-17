@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import events from "../../../../data/events";
 import fields, { cbexFieldIndex } from "../../../../data/fields";
 import pokemons from "../../../../data/pokemons";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	DEFAULT_SIMULATION_CONFIG,

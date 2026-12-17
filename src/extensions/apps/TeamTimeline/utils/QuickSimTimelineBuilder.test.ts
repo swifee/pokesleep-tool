@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { runSimulation } from "../simulation/TimelineSimulator";
 import {
@@ -26,7 +26,7 @@ import { buildExpandedTimeline } from "./TimelineDayExpansion";
 import { calculateDuration, parseTime } from "./TimeSlotUtils";
 
 function createItem(pokemonName: string, id: number): PokemonBoxItem {
-	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", id);
+	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", "", id);
 }
 
 const SLEEP_MINUTES = 480;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { createDefaultCookingSettings } from "../types/CookingTypes";
 import type { QuickSimOptimizerMember } from "../types/QuickSimOptimizerTypes";
@@ -142,6 +142,7 @@ function createContext(): QuickSimEvaluatorContext {
 		(name, index) =>
 			new PokemonBoxItem(
 				new PokemonIv({ pokemonName: name, level: 30 }),
+				"",
 				"",
 				index + 1,
 			),

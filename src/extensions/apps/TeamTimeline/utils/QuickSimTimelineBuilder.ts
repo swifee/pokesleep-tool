@@ -4,8 +4,8 @@
  * チーム・時間帯・入れ替え・回収しない設定へ変換する。
  */
 
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import {
 	MINUTES_PER_DAY,
 	QUICK_SIM_SWAP_INITIAL_ENERGY,
