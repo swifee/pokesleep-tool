@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import pokemons, { type PokemonType } from "../../../../data/pokemons";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import {
 	getDracoMeteorBerryCount,
 	getLunarBlessingBerryCount,
@@ -12,7 +13,6 @@ import {
 	superLuckShard5Rate,
 	superLuckShardRate,
 } from "../../../../util/MainSkill";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import SeededRandom from "./SeededRandom";
 import {
@@ -2263,6 +2263,7 @@ describe("Berry Zone (Psystrike)", () => {
 		const natu = new PokemonBoxItem(
 			new PokemonIv({ pokemonName: "Natu", level: 30 }),
 			undefined,
+			"",
 			9001,
 		);
 		expect(natu.iv.pokemon.type).toBe("psychic");

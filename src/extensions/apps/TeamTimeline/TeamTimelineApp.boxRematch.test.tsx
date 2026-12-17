@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PokemonBoxItem } from "../../../util/Box/PokemonBox";
 import Nature from "../../../util/Nature";
-import { PokemonBoxItem } from "../../../util/PokemonBox";
 import PokemonIv from "../../../util/PokemonIv";
 import TeamTimelineApp from "./TeamTimelineApp";
 import { STORAGE_KEY_TEAM_SETS } from "./TeamTimelineState";
@@ -91,6 +91,7 @@ function createSerializedItem(
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName, level, nature: new Nature(nature) }),
 		nickname,
+		"",
 		0,
 	).serialize();
 }

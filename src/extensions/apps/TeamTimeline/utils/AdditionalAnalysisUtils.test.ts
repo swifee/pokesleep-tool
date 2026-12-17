@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import pokemons from "../../../../data/pokemons";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import type { EnergySkillContributionTarget } from "../types/AdditionalAnalysisTypes";
 import {

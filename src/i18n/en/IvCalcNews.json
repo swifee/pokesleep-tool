@@ -1,6 +1,26 @@
 {
 	"IvCalc": {
 		"news": {
+			"add growlithe hisui": {
+				"headline": "Added data for $t(pokemons.Growlithe (Hisui)) and $t(pokemons.Arcanine (Hisui)).",
+				"detail": "$t(rp collection)"
+			},
+			"add cottonee": {
+				"headline": "Added data for $t(pokemons.Cottonee) and $t(pokemons.Whimsicott).",
+				"detail": "$t(rp collection)"
+			},
+			"add misdreavus": {
+				"headline": "Added data for $t(pokemons.Misdreavus) and $t(pokemons.Mismagius).",
+				"detail": "$t(rp collection)"
+			},
+			"v3.9.0": {
+				"headline": "Updated the data with balance adjustments in version 3.9.0",
+				"detail": "$t(ingredient rate) of $t(pokemons.Gengar): 16.1%→16.6%\n\n$t(own research note)"
+			},
+			"box sync": {
+				"headline": "Pokémon in your box can now be saved to the cloud.",
+				"detail": "$t(box sync notice)"
+			},
 			"add foongus": {
 				"headline": "Added data for $t(pokemons.Foongus) and $t(pokemons.Amoonguss).",
 				"detail": "$t(rp collection)"

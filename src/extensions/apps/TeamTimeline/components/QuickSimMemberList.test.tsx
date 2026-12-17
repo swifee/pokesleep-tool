@@ -6,7 +6,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import type { QuickSimMember } from "../types/QuickSimTypes";
 import QuickSimMemberList, {
@@ -37,7 +37,7 @@ vi.mock("../../../../ui/IvCalc/PokemonIcon", () => ({
 }));
 
 function createItem(pokemonName: string, id: number): PokemonBoxItem {
-	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", id);
+	return new PokemonBoxItem(new PokemonIv({ pokemonName }), "", "", id);
 }
 
 const pikachu = createItem("Pikachu", 1);

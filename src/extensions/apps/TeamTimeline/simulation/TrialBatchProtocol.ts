@@ -8,7 +8,10 @@
  * flattened to strings here and rebuilt on the other side.
  */
 
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, {
+	deserializeBoxItem,
+	PokemonBoxItem,
+} from "../../../../util/Box/PokemonBox";
 import {
 	deserializeStrengthParameter,
 	serializeStrengthParameter,
@@ -148,15 +151,19 @@ export function serializeTrialSimulationInput(
 export function deserializeTrialSimulationInput(
 	serialized: SerializedTrialSimulationInput,
 ): TrialSimulationInput {
-	const box = new PokemonBox();
 	const itemById = new Map<number, PokemonBoxItem>();
 	const items: PokemonBoxItem[] = [];
 	for (const { id, data } of serialized.boxItems) {
-		const parsed = box.deserializeItem(data);
+		const parsed = deserializeBoxItem(data);
 		if (parsed === null) {
 			throw new Error(`Failed to deserialize box item ${id}`);
 		}
-		const item = new PokemonBoxItem(parsed.iv, parsed.nickname, id);
+		const item = new PokemonBoxItem(
+			parsed.iv,
+			parsed.nickname,
+			parsed.attributes,
+			id,
+		);
 		itemById.set(id, item);
 		items.push(item);
 	}

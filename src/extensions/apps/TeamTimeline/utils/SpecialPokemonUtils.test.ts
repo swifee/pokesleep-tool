@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	DEFAULT_TIME_SLOTS,
@@ -16,7 +16,12 @@ import {
 } from "./SpecialPokemonUtils";
 
 function createItem(pokemonName: string, id: number): PokemonBoxItem {
-	return new PokemonBoxItem(new PokemonIv({ pokemonName, level: 30 }), "", id);
+	return new PokemonBoxItem(
+		new PokemonIv({ pokemonName, level: 30 }),
+		"",
+		"",
+		id,
+	);
 }
 
 const pikachu = createItem("Pikachu", 1);

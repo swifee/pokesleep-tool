@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type { TeamSetState } from "../types/TeamTimelineTypes";
 import { SWAP_NONE_POKEMON_ID } from "../types/TimeSlotTypes";
 import TeamSetToolbar from "./TeamSetToolbar";

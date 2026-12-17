@@ -1,11 +1,13 @@
 import React from "react";
-import type { PokemonBoxItem } from "../../../util/PokemonBox";
 import type { StrengthParameter } from "../../../util/PokemonStrength";
 import { serializeStrengthParameter } from "../../../util/StrengthParameter";
 import type { TeamStrengthResult } from "../../../util/Team";
 import { createEmptyTeamStrengthResult } from "../../../util/Team";
+import type { TeamMemberSlot } from "../../../util/Team/Team";
+import type { TeamMemberInput } from "../../../util/Team/Types";
 import {
 	deserializeMemberResult,
+	serializeMemberInput,
 	type TeamSimulationRequest,
 	type TeamSimulationResponse,
 } from "../../../util/Team/WorkerProtocol";
@@ -20,11 +22,11 @@ import {
  * @returns The latest available result, and whether a newer one is being computed.
  */
 export function useTeamSimulation(
-	members: (PokemonBoxItem | undefined)[],
+	members: (TeamMemberSlot | undefined)[],
 	parameter: StrengthParameter,
 ): { result: TeamStrengthResult; loading: boolean; error: string | null } {
 	const [result, setResult] = React.useState<TeamStrengthResult>(() =>
-		createEmptyTeamStrengthResult(members),
+		createEmptyTeamStrengthResult(members.map(toMemberInput)),
 	);
 	const [loading, setLoading] = React.useState(true);
 	const [error, setError] = React.useState<string | null>(null);
@@ -50,7 +52,10 @@ export function useTeamSimulation(
 
 		const request: TeamSimulationRequest = {
 			requestId,
-			members: members.map((m) => (m ? m.iv.serialize() : null)),
+			members: members.map((m) => {
+				const input = toMemberInput(m);
+				return input ? serializeMemberInput(input) : null;
+			}),
 			param: JSON.parse(serializeStrengthParameter(parameter)),
 		};
 
@@ -64,6 +69,7 @@ export function useTeamSimulation(
 				return;
 			}
 			setResult({
+				total: event.data.total,
 				members: event.data.members.map((m) =>
 					m ? deserializeMemberResult(m) : undefined,
 				),
@@ -105,4 +111,12 @@ export function useTeamSimulation(
 	}, []);
 
 	return { result, loading, error };
+}
+
+function toMemberInput(
+	slot: TeamMemberSlot | undefined,
+): TeamMemberInput | undefined {
+	return slot
+		? { iv: slot.item.iv, sneakySnacking: slot.sneakySnacking }
+		: undefined;
 }

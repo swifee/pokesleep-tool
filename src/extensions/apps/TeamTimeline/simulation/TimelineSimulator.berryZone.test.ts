@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import { getSkillValue } from "../../../../util/MainSkill";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	DEFAULT_SIMULATION_CONFIG,
@@ -21,6 +21,7 @@ function createMewtwo(skillLevel = 6): PokemonBoxItem {
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName: "Mewtwo", level: 50, skillLevel }),
 		undefined,
+		"",
 		MEWTWO_ID,
 	);
 }
@@ -30,6 +31,7 @@ function createNatu(): PokemonBoxItem {
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName: "Natu", level: 50 }),
 		undefined,
+		"",
 		NATU_ID,
 	);
 }
@@ -39,6 +41,7 @@ function createPikachu(): PokemonBoxItem {
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName: "Pikachu", level: 50 }),
 		undefined,
+		"",
 		PIKACHU_ID,
 	);
 }

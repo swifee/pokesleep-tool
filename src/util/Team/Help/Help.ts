@@ -24,6 +24,14 @@ export function applyHelp(
 	for (const member of sim.members) {
 		applyHelpForMember(member, sim.teamProfile.param, tapSec, sim, rng);
 	}
+	if (sim.nightCapPikachu !== undefined) {
+		applyHelpForNightCapPikachu(
+			sim.nightCapPikachu,
+			sim.teamProfile.param,
+			tapSec,
+			rng,
+		);
+	}
 }
 
 function applyHelpForMember(
@@ -158,7 +166,8 @@ function applySpecificHelpCount(
 ): number {
 	let normalHelpCount = 0;
 	let carryLimitLeft = profile.carryLimit;
-	if (param.tapFrequencyAwake === NoTap) {
+	// A sneaky snacking member is treated as never tapped while awake
+	if (param.tapFrequencyAwake === NoTap || profile.sneakySnacking) {
 		carryLimitLeft = 0;
 	}
 	for (let i = 0; i < helpCount; i++) {
@@ -218,16 +227,23 @@ function applySingleHelp(
 		);
 	}
 
-	// Big berry: picked up along with the berry or ingredient of this help.
+	// Event item: picked up along with the berry or ingredient of this help.
 	// It occupies the inventory, and the ones over the carry limit are not brought.
-	const { bigBerryRate, bigBerryCount } = profile.bonus;
+	const { eventItemType, eventItemRate, eventItemCount } = profile.bonus;
+	if (profile.bonus.extraIng !== "" && outcome.name !== "berry") {
+		const ing = profile.bonus.extraIng;
+		const count = Math.min(1, carryLimitLeft);
+		carryLimitLeft -= count;
+		progress.ingCounts.set(ing, (progress.ingCounts.get(ing) ?? 0) + count);
+	}
 	if (
-		bigBerryRate > 0 &&
-		bigBerryCount > 0 &&
+		eventItemType === "bigBerry" &&
+		eventItemRate > 0 &&
+		eventItemCount > 0 &&
 		carryLimitLeft > 0 &&
-		rng() < bigBerryRate
+		rng() < eventItemRate
 	) {
-		const count = Math.min(bigBerryCount, carryLimitLeft);
+		const count = Math.min(eventItemCount, carryLimitLeft);
 		progress.bigBerryHelpCount++;
 		progress.bigBerryCount += count;
 		progress.bigBerryStrength += progress.bigBerry1Strength * count;
@@ -290,4 +306,44 @@ function drawSkillCount(
 	}
 
 	return skillCount;
+}
+
+/**
+ * Simulate helps of Night Cap Pikachu up to tapSec.
+ *
+ * Unlike the other members, Night Cap Pikachu has no energy (always helps at
+ * the base frequency), stops helping instead of sneaky snacking once the
+ * carry limit is exhausted, and has no main skill.
+ */
+function applyHelpForNightCapPikachu(
+	member: TeamMember,
+	param: StrengthParameter,
+	tapSec: number,
+	rng: () => number,
+): void {
+	const { profile, progress } = member;
+
+	// Determine total help count during the tapSec interval
+	if (progress.nextHelpSec === -1) {
+		progress.nextHelpSec = profile.baseFreq;
+	}
+	let helpCount = 0;
+	while (progress.nextHelpSec <= tapSec) {
+		progress.nextHelpSec += profile.baseFreq;
+		helpCount++;
+	}
+
+	// Gather berries and ingredients until the carry limit is exhausted
+	let carryLimitLeft = profile.carryLimit;
+	if (param.tapFrequencyAwake === NoTap || profile.sneakySnacking) {
+		carryLimitLeft = 0;
+	}
+	let normalHelpCount = 0;
+	for (let i = 0; i < helpCount && carryLimitLeft > 0; i++) {
+		const result = applySingleHelp(profile, progress, carryLimitLeft, rng);
+		carryLimitLeft = result.carryLimitLeft;
+		normalHelpCount++;
+	}
+	progress.help.all += normalHelpCount;
+	progress.help.normal += normalHelpCount;
 }

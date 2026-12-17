@@ -9,8 +9,8 @@ import type {
 	IngredientName,
 	PokemonSpecialty,
 } from "../../../../data/pokemons";
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import { ingredientStrength } from "../../../../util/PokemonRp";
 import PokemonStrength, {
 	calcBerryStrengthBonus,
@@ -366,8 +366,10 @@ function buildPokemonBonusContext(
 			isNonFavoriteBerry: isExpertMode && !isFavoriteBerry,
 			fieldIndex: strengthParameter.fieldIndex,
 			// とてもおおきなマゴのみは選択中のイベントの bigBerry から上流が解決する
-			hugeMagoBerryPickupRate: bonus.bigBerryRate,
-			hugeMagoBerryPickupCount: bonus.bigBerryCount,
+			hugeMagoBerryPickupRate:
+				bonus.eventItemType === "bigBerry" ? bonus.eventItemRate : 0,
+			hugeMagoBerryPickupCount:
+				bonus.eventItemType === "bigBerry" ? bonus.eventItemCount : 0,
 		},
 		skill: {
 			skillTriggerBonus: bonus.skillTrigger,

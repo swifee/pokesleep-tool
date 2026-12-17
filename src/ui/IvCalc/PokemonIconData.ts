@@ -163,6 +163,20 @@ const pokemonRectData: { [id: string]: IconData } = {
 		normalPallet: ["#3d3532", "#ffe14f"],
 		shinyPallet: ["#646566", "#f1d46d"],
 	},
+	// Pikachu (Night Cap)
+	// (NOTE) Use `Pikachu (Low Key)` for Night Cap
+	"24601": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 0.15, color: 0 },
+			{ x: 0, y: 0.15, w: 1, h: 0.85, color: 1 },
+			{ x: 0.63, y: 0.6, w: 0.34, h: 0.33, r: 0.15, color: 2 },
+			{ x: 0, y: 0.8, w: 1, h: 0.15, color: 1 },
+			{ x: 0.59, y: 0.8, w: 0.42, h: 0.1, r: 0.05, color: 3 },
+			{ x: 0.72, y: 0.48, w: 0.15, h: 0.15, r: 0.1, color: 4 },
+		],
+		normalPallet: ["#3d3532", "#ffe14f", "#7fabed", "#d8f3f5", "#f4feff"],
+		shinyPallet: [],
+	},
 	// Pikachu (Halloween)
 	"4121": {
 		rects: [
@@ -176,6 +190,19 @@ const pokemonRectData: { [id: string]: IconData } = {
 		normalPallet: ["#3d3532", "#ffe14f", "#5a5a60", "#eab253", "#f7ea74"],
 		shinyPallet: ["#646566", "#f1d46d", "#5a5a62", "#feb242", "#fed656"],
 	},
+	// Pikachu (Halloween2)
+	"49177": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 0.15, color: 0 },
+			{ x: 0, y: 0.15, w: 1, h: 0.85, color: 1 },
+			{ x: 0.55, y: 0.8, w: 0.5, h: 0.1, r: 0.05, color: 2 },
+			{ x: 0.65, y: 0.55, w: 0.3, h: 0.35, r: 0.15, color: 2 },
+			{ x: 0.65, y: 0.75, w: 0.3, h: 0.05, color: 3 },
+			{ x: 0.82, y: 0.72, w: 0.12, h: 0.12, r: 0.1, color: 4 },
+		],
+		normalPallet: ["#3d3532", "#ffe14f", "#5a5a60", "#a773f6", "#f7ea74"],
+		shinyPallet: ["#646566", "#f1d46d", "#5a5a62", "#a773f6", "#fed656"],
+	},
 	// Pikachu (Holiday)
 	"8217": {
 		rects: [
@@ -186,7 +213,7 @@ const pokemonRectData: { [id: string]: IconData } = {
 			{ x: 0.72, y: 0.48, w: 0.15, h: 0.15, r: 0.1, color: 3 },
 		],
 		normalPallet: ["#3d3532", "#ffe14f", "#cd5f59", "#fefcf3"],
-		shinyPallet: ["#646566", "#f1d46d", "#fa5a56", "#fefefa"],
+		shinyPallet: ["#646566", "#f1d46d", "#cd5f59", "#fefefa"],
 	},
 	// Pikachu (Captain)
 	"45081": {
@@ -386,6 +413,16 @@ const pokemonRectData: { [id: string]: IconData } = {
 		normalPallet: ["#f8a94a", "#f9e3bc", "#72685d"],
 		shinyPallet: ["#fede56", "#fee69e", "#fede56"],
 	},
+	// Growlithe (Hisui)
+	"53306": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0, w: 0.4, h: 1, color: 1 },
+			{ x: 0.4, y: 0, w: 0.6, h: 0.4, color: 2 },
+		],
+		normalPallet: ["#cf7557", "#eeecea", "#626258"],
+		shinyPallet: ["#d8cf7d", "#eeecea", "#626258"],
+	},
 	// Arcanine
 	"59": {
 		rects: [
@@ -395,6 +432,16 @@ const pokemonRectData: { [id: string]: IconData } = {
 		],
 		normalPallet: ["#f8a94a", "#f9e3bc", "#72685d"],
 		shinyPallet: ["#fee64e", "#fefed2", "#fee64e"],
+	},
+	// Arcanine (Hisui)
+	"53307": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0.5, y: 0.4, w: 0.5, h: 0.7, color: 1 },
+			{ x: 0.5, y: 0, w: 0.5, h: 0.4, color: 2 },
+		],
+		normalPallet: ["#888982", "#cf7557", "#555559"],
+		shinyPallet: ["#9c9d96", "#ede576", "#555559"],
 	},
 	// Bellsprout
 	"69": {
@@ -665,6 +712,19 @@ const pokemonRectData: { [id: string]: IconData } = {
 		],
 		normalPallet: ["#e9b860", "#f8eabf", "#5a5a60", "#eab253", "#f7ea74"],
 		shinyPallet: ["#faeada", "#fefefe", "#5a5a60", "#eab253", "#f7ea74"],
+	},
+	// Eevee (Halloween2)
+	"49285": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0.6, w: 1, h: 0.4, color: 1 },
+			{ x: 0.55, y: 0.8, w: 0.5, h: 0.1, r: 0.05, color: 2 },
+			{ x: 0.65, y: 0.55, w: 0.3, h: 0.35, r: 0.15, color: 2 },
+			{ x: 0.65, y: 0.75, w: 0.3, h: 0.05, color: 3 },
+			{ x: 0.82, y: 0.72, w: 0.12, h: 0.12, r: 0.1, color: 4 },
+		],
+		normalPallet: ["#e9b860", "#f8eabf", "#5a5a60", "#a773f6", "#f7ea74"],
+		shinyPallet: ["#faeada", "#fefefe", "#5a5a60", "#a773f6", "#f7ea74"],
 	},
 	// Eevee (Holiday)
 	"8325": {
@@ -1031,6 +1091,20 @@ const pokemonRectData: { [id: string]: IconData } = {
 		],
 		normalPallet: ["#f6c2d5", "#eff0f0", "#fbf4d6", "#fefdfd", "#d75e50"],
 		shinyPallet: ["#feaada", "#eaeaea", "#fef6da", "#fefefe", "#628ee2"],
+	},
+	// Misdreavus
+	"200": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0, w: 1, h: 0.1, color: 1 },
+			{ x: 0.4, y: 0.6, w: 0.2, h: 0.2, r: 0.2, color: 2 },
+			{ x: 0.2, y: 0.58, w: 0.16, h: 0.16, r: 0.1, color: 2 },
+			{ x: 0.64, y: 0.58, w: 0.16, h: 0.16, r: 0.1, color: 2 },
+			{ x: 0.1, y: 0.45, w: 0.1, h: 0.1, r: 0.1, color: 2 },
+			{ x: 0.8, y: 0.45, w: 0.1, h: 0.1, r: 0.1, color: 2 },
+		],
+		normalPallet: ["#6e93ac", "#ffbbcc", "#ee6574"],
+		shinyPallet: ["#b5bc82", "#ae895b", "#ee6574"],
 	},
 	// Wobbuffet
 	"202": {
@@ -1813,6 +1887,19 @@ const pokemonRectData: { [id: string]: IconData } = {
 		normalPallet: ["#e6dced", "#fff768", "#8b7caa", "#ffffff", "#fff56a"],
 		shinyPallet: ["#fefebe", "#82f6fe", "#fee662", "#fefefe", "#82f6fe"],
 	},
+	// Mismagius
+	"429": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0, w: 1, h: 0.1, color: 1 },
+			{ x: 0, y: 0.9, w: 1, h: 0.1, color: 1 },
+			{ x: 0.4, y: 0.5, w: 0.2, h: 0.3, r: 0.2, color: 2 },
+			{ x: 0.25, y: 0.5, w: 0.1, h: 0.2, r: 0.2, color: 2 },
+			{ x: 0.65, y: 0.5, w: 0.1, h: 0.2, r: 0.2, color: 2 },
+		],
+		normalPallet: ["#826e9c", "#e199bd", "#ee6574"],
+		shinyPallet: ["#d7d868", "#f9f577", "#ee3333"],
+	},
 	// Honchkrow
 	"430": {
 		rects: [
@@ -1893,6 +1980,18 @@ const pokemonRectData: { [id: string]: IconData } = {
 		],
 		normalPallet: ["#7ab9d5", "#57646b"],
 		shinyPallet: ["#fefe8e", "#5e7e8e"],
+	},
+	// Riolu (Holiday)
+	"8639": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0.3, w: 1, h: 0.3, color: 1 },
+			{ x: 0.65, y: 0.6, w: 0.3, h: 0.3, r: 0.15, color: 2 },
+			{ x: 0.59, y: 0.8, w: 0.42, h: 0.1, r: 0.05, color: 3 },
+			{ x: 0.72, y: 0.48, w: 0.15, h: 0.15, r: 0.1, color: 3 },
+		],
+		normalPallet: ["#7ab9d5", "#57646b", "#cd5f59", "#fefcf3"],
+		shinyPallet: ["#fefe8e", "#5e7e8e", "#cd5f59", "#fefcf3"],
 	},
 	// Lucario
 	"448": {
@@ -2064,6 +2163,40 @@ const pokemonRectData: { [id: string]: IconData } = {
 		],
 		normalPallet: ["#f5dcdc", "#9483cb", "#e696ab", "#e698ad"],
 		shinyPallet: ["#fedeea", "#85aecf", "#7e6cc6", "#8666ca"],
+	},
+	// Cottonee
+	"546": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0.3, w: 1, h: 0.4, color: 1 },
+			{ x: -0.1, y: 0.3, w: 0.2, h: 0.4, r: 0.15, color: 2 },
+			{ x: -0.1, y: 0.3, w: 0.2, h: 0.2, color: 2 },
+			{ x: 0.9, y: 0.3, w: 0.2, h: 0.4, r: 0.15, color: 2 },
+			{ x: 0.9, y: 0.3, w: 0.2, h: 0.2, color: 2 },
+			{ x: 0.3, y: 0.2, w: 0.4, h: 0.2, r: 0.3, color: 0 },
+			{ x: 0.3, y: 0.65, w: 0.4, h: 0.2, r: 0.3, color: 0 },
+		],
+		normalPallet: ["#e8f3da", "#f7f8f9", "#739949"],
+		shinyPallet: ["#fefed3", "#f7f8f9", "#e5a150"],
+	},
+	// Whimsicott
+	"547": {
+		rects: [
+			{ x: 0.15, y: 0.12, w: 0.4, h: 0.4, r: 0.4, color: 0 },
+			{ x: 0.45, y: 0.12, w: 0.4, h: 0.4, r: 0.4, color: 0 },
+			{ x: 0.02, y: 0.3, w: 0.4, h: 0.4, r: 0.4, color: 0 },
+			{ x: 0.58, y: 0.3, w: 0.4, h: 0.4, r: 0.4, color: 0 },
+			{ x: 0.15, y: 0.53, w: 0.4, h: 0.4, r: 0.4, color: 0 },
+			{ x: 0.45, y: 0.53, w: 0.4, h: 0.4, r: 0.4, color: 0 },
+			{ x: 0.35, y: 0.5, w: 0.3, h: 0.45, color: 1 },
+			{ x: 0.35, y: 0.9, w: 0.1, h: 0.1, r: 0.1, color: 1 },
+			{ x: 0.55, y: 0.9, w: 0.1, h: 0.1, r: 0.1, color: 1 },
+			{ x: 0.2, y: 0.45, w: 0.2, h: 0.25, r: 0.2, color: 2 },
+			{ x: 0.6, y: 0.45, w: 0.2, h: 0.25, r: 0.2, color: 2 },
+			{ x: 0.25, y: 0.25, w: 0.5, h: 0.3, r: 0.4, color: 0 },
+		],
+		normalPallet: ["#fdfad5", "#ba9371", "#739949"],
+		shinyPallet: ["#f6f8f9", "#625a54", "#a7e9fb"],
 	},
 	// Dwebble
 	"557": {
@@ -2571,6 +2704,26 @@ const pokemonRectData: { [id: string]: IconData } = {
 		],
 		normalPallet: ["#8566b2", "#ade9fc", "#ad8bde", "#d4faf9"],
 		shinyPallet: ["#ba4a8a", "#92f6fe", "#b286fa", "#92f6fe"],
+	},
+	// Snom
+	"872": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0.3, w: 0.8, h: 0.9, r: 0.35, color: 1 },
+		],
+		normalPallet: ["#dbe7fd", "#f4f5f6"],
+		shinyPallet: ["#dbe7fd", "#eff6df"],
+	},
+	// Frosmoth
+	"873": {
+		rects: [
+			{ x: 0, y: 0, w: 1, h: 1, color: 0 },
+			{ x: 0, y: 0.1, w: 1, h: 0.9, color: 1 },
+			{ x: 0.2, y: 0.1, w: 0.6, h: 0.65, r: 0.5, color: 0 },
+			{ x: 0.15, y: -0.1, w: 0.7, h: 0.6, r: 0.5, color: 0 },
+		],
+		normalPallet: ["#fdfaf9", "#d8e4ed"],
+		shinyPallet: ["#fdfaf9", "#d2e1d6"],
 	},
 	// Sprigatito
 	"906": {

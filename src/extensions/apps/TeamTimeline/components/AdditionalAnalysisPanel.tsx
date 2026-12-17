@@ -15,7 +15,7 @@ import {
 } from "@mui/material";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type {
 	ContributionEpAnalysisResult,
 	EnergyRecoveryBonusContributionResult,

@@ -1,4 +1,4 @@
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type {
 	AverageCookingSummary,
 	CookingCategory,

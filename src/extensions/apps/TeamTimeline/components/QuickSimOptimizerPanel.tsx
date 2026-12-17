@@ -19,7 +19,7 @@ import {
 } from "../../../../data/pokemons";
 import IngredientIcon from "../../../../ui/IvCalc/IngredientIcon";
 import PokemonIcon from "../../../../ui/IvCalc/PokemonIcon";
-import type PokemonBox from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
 import type { QuickSimEvaluatorContext } from "../simulation/QuickSimEvaluator";
 import {
 	createQuickSimOptimizerEvaluator,

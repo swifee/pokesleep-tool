@@ -1,5 +1,8 @@
-import type PokemonBox from "../../../util/PokemonBox";
-import { PokemonBoxItem } from "../../../util/PokemonBox";
+import type PokemonBox from "../../../util/Box/PokemonBox";
+import {
+	deserializeBoxItem,
+	PokemonBoxItem,
+} from "../../../util/Box/PokemonBox";
 import {
 	type CookingCategory,
 	createDefaultCookingSettings,
@@ -1067,7 +1070,7 @@ export function saveTeamToStorage(team: (PokemonBoxItem | null)[]): void {
  * @param box ボックス（デシリアライズに使用）
  */
 export function loadTeamFromStorage(
-	box: PokemonBox,
+	_box: PokemonBox,
 ): (PokemonBoxItem | null)[] {
 	const data = localStorage.getItem(STORAGE_KEY);
 	if (!data) {
@@ -1082,9 +1085,9 @@ export function loadTeamFromStorage(
 
 		const team: (PokemonBoxItem | null)[] = serialized.map((item) => {
 			if (!item) return null;
-			const parsed = box.deserializeItem(item);
+			const parsed = deserializeBoxItem(item);
 			if (!parsed) return null;
-			return new PokemonBoxItem(parsed.iv, parsed.nickname);
+			return new PokemonBoxItem(parsed.iv, parsed.nickname, parsed.attributes);
 		});
 
 		// 配列サイズを調整
@@ -1223,7 +1226,7 @@ function migrateTeamSetSavedFieldSettings(
 
 function deserializeSerializedTeam(
 	serializedTeam: unknown,
-	box: PokemonBox,
+	_box: PokemonBox,
 ): (PokemonBoxItem | null)[] {
 	if (!Array.isArray(serializedTeam)) {
 		return createEmptyTeam();
@@ -1232,11 +1235,11 @@ function deserializeSerializedTeam(
 		if (typeof item !== "string") {
 			return null;
 		}
-		const parsed = box.deserializeItem(item);
+		const parsed = deserializeBoxItem(item);
 		if (!parsed) {
 			return null;
 		}
-		return new PokemonBoxItem(parsed.iv, parsed.nickname);
+		return new PokemonBoxItem(parsed.iv, parsed.nickname, parsed.attributes);
 	});
 	return normalizeTeamLength(deserialized);
 }

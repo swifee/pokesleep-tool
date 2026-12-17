@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import { SWAP_NONE_POKEMON_ID } from "../types/TimeSlotTypes";
 import { buildTrialSimulationInput } from "./MultiTrialSimulator";
 import { runSimulation } from "./TimelineSimulator";

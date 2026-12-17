@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import type { MainSkillName } from "../../../../util/MainSkill";
-import { PokemonBoxItem } from "../../../../util/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	getEffectiveMainSkillName,
@@ -65,6 +65,7 @@ describe("TimelinePokemonUtils", () => {
 				versatileSkill: "Charge Energy S",
 			}),
 			"MyMew",
+			"",
 			321,
 		);
 
@@ -78,7 +79,7 @@ describe("TimelinePokemonUtils", () => {
 
 	it("Mew 以外は同じインスタンスを返す", () => {
 		const raichu = new PokemonIv({ pokemonName: "Raichu", skillLevel: 6 });
-		const item = new PokemonBoxItem(raichu, "Rai", 1);
+		const item = new PokemonBoxItem(raichu, "Rai", "", 1);
 
 		expect(normalizeTimelinePokemonIv(raichu)).toBe(raichu);
 		expect(normalizeTimelinePokemon(item)).toBe(item);

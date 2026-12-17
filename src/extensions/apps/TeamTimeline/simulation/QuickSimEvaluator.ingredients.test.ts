@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { IngredientNames } from "../../../../data/pokemons";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import {
 	type CookingSimulationSettings,
@@ -35,7 +35,12 @@ const NAMES = [
 ];
 
 function createItem(pokemonName: string, id: number): PokemonBoxItem {
-	return new PokemonBoxItem(new PokemonIv({ pokemonName, level: 30 }), "", id);
+	return new PokemonBoxItem(
+		new PokemonIv({ pokemonName, level: 30 }),
+		"",
+		"",
+		id,
+	);
 }
 
 function createCookingSettings(

@@ -1,4 +1,4 @@
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { STORAGE_KEY_TEAM_SETS } from "../TeamTimelineState";
 import type { SerializedTeam } from "../types/TeamTimelineTypes";
@@ -82,6 +82,7 @@ function createPresetPokemonItem(key: PresetPokemonKey): PokemonBoxItem {
 	return new PokemonBoxItem(
 		PokemonIv.deserialize(preset.serializedIv),
 		undefined,
+		"",
 		preset.id,
 	);
 }

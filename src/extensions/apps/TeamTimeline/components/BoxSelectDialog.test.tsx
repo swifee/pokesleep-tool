@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
-import BoxFilterConfig from "../../../../util/PokemonBoxFilter";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
+import BoxFilterConfig from "../../../../util/Box/PokemonBoxFilter";
 import PokemonIv from "../../../../util/PokemonIv";
 import BoxSelectDialog from "./BoxSelectDialog";
 import { DIALOG_PAPER_SX, DIALOG_SX } from "./BoxSelectDialogStyles";

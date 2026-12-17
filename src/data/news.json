@@ -2,6 +2,26 @@
 	"ResearchCalc": [],
 	"IvCalc": [
 		{
+			"date": "2026-12-07T09:00:00Z",
+			"id": "add growlithe hisui"
+		},
+		{
+			"date": "2026-11-16T09:00:00Z",
+			"id": "add cottonee"
+		},
+		{
+			"date": "2026-10-26T09:10:00Z",
+			"id": "add misdreavus"
+		},
+		{
+			"date": "2026-10-22T09:05:00Z",
+			"id": "v3.9.0"
+		},
+		{
+			"date": "2026-10-10T11:20:00Z",
+			"id": "box sync"
+		},
+		{
 			"date": "2026-10-05T09:00:00Z",
 			"id": "add foongus"
 		},

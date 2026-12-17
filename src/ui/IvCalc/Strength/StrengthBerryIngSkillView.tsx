@@ -278,8 +278,7 @@ const StrengthBerryIngSkillStrengthView = React.memo(
 								<span>
 									{t("skill trigger after wake up (short)")}
 									<>: </>
-									{pokemonIv.pokemon.specialty !== "Skills" &&
-									pokemonIv.pokemon.specialty !== "All" ? (
+									{!pokemonIv.isSkillSpecialty ? (
 										`${round1(result.skillProbabilityAfterWakeup.once * 100)}%`
 									) : (
 										<>
@@ -567,6 +566,9 @@ export const StyledInfoDialog = styled(Dialog)({
 				flex: "0 auto",
 				"&.mt": {
 					marginTop: "1rem",
+				},
+				"&.ml": {
+					marginLeft: "1.2rem",
 				},
 				"& > span.lbl": {
 					marginRight: "auto",

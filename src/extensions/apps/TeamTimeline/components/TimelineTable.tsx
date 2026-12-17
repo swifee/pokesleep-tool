@@ -12,8 +12,8 @@ import React, {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import PokemonIcon from "../../../../ui/IvCalc/PokemonIcon";
-import type PokemonBox from "../../../../util/PokemonBox";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonStrength from "../../../../util/PokemonStrength";
 import {
 	applyBerryZoneMultiplier,

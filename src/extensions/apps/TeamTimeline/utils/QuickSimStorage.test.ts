@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { STORAGE_KEY_QUICK_SIM } from "../types/QuickSimTypes";
 import { DEFAULT_TIME_SLOTS, type PokemonSwap } from "../types/TimeSlotTypes";
@@ -18,6 +18,7 @@ function createItem(
 	return new PokemonBoxItem(
 		new PokemonIv({ pokemonName, level }),
 		nickname,
+		"",
 		id,
 	);
 }

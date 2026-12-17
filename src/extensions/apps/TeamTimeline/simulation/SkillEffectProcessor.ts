@@ -8,6 +8,7 @@ import {
 	IngredientNames,
 	type PokemonType,
 } from "../../../../data/pokemons";
+import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import {
 	getDracoMeteorBerryCount,
 	getLunarBlessingBerryCount,
@@ -22,7 +23,6 @@ import {
 	superLuckShard5Rate,
 	superLuckShardRate,
 } from "../../../../util/MainSkill";
-import type { PokemonBoxItem } from "../../../../util/PokemonBox";
 import type { IngredientResult } from "../types/TimeSlotTypes";
 import {
 	getBerryZoneMultiplierForType,

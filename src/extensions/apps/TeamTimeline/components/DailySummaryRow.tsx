@@ -3,7 +3,7 @@ import { styled } from "@mui/system";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import IngredientIcon from "../../../../ui/IvCalc/IngredientIcon";
-import type PokemonBox from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
 import type { DailySummary, IngredientResult } from "../types/TimeSlotTypes";
 import {
 	calculateIngredientTotalCount,

@@ -22,7 +22,9 @@ export type ValidFormType =
 	| "Medium"
 	| "Large"
 	| "Jumbo"
-	| "Captain";
+	| "Captain"
+	| "Halloween2"
+	| "Hisui";
 
 export type FormType = undefined | ValidFormType;
 
@@ -182,6 +184,7 @@ export const IngredientNames: IngredientName[] = [
 	"coffee",
 	"pumpkin",
 	"avocado",
+	"nuts",
 ];
 
 export type IngredientName =
@@ -204,6 +207,7 @@ export type IngredientName =
 	| "coffee"
 	| "pumpkin"
 	| "avocado"
+	| "nuts"
 	| "unknown"
 	| "unknown1"
 	| "unknown2"

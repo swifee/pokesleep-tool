@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import PokemonBox, { type PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, {
+	type PokemonBoxItem,
+} from "../../../../util/Box/PokemonBox";
 import type { PokemonSwap, TimeSlot } from "../types/TimeSlotTypes";
 import { buildSwapSupplementSequences } from "./SwapSupplementUtils";
 

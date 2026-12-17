@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import PokemonBox, { PokemonBoxItem } from "../../../../util/PokemonBox";
+import PokemonBox, { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
 import { createDefaultCookingSettings } from "../types/CookingTypes";
 import {
@@ -21,15 +21,18 @@ describe("QuickSimOptimizerWorkerProtocol", () => {
 		const pikachu = new PokemonBoxItem(
 			new PokemonIv({ pokemonName: "Pikachu", level: 40 }),
 			"ピカ",
+			"",
 			11,
 		);
 		const eevee = new PokemonBoxItem(
 			new PokemonIv({ pokemonName: "Eevee", level: 25 }),
 			"",
+			"",
 			12,
 		);
 		const other = new PokemonBoxItem(
 			new PokemonIv({ pokemonName: "Bulbasaur" }),
+			"",
 			"",
 			13,
 		);

@@ -10,7 +10,7 @@ import {
 	getFavoriteBerries,
 	isExpertField,
 } from "../data/fields";
-import type { PokemonType } from "../data/pokemons";
+import type { IngredientName, PokemonType } from "../data/pokemons";
 import { getBerryStrength } from "./Berry";
 import Energy, { AlwaysTap, type EnergyResult, whistlePeriod } from "./Energy";
 import {
@@ -249,13 +249,42 @@ export const recipeLevelBonus: { [key: number]: number } = {
 };
 
 /**
+ * Get the strength multiplier for ingredients used in a recipe.
+ * @param param Strength parameter.
+ * @returns (1 + recipe bonus) × (1 + recipe level bonus), or 1 for mixed recipe.
+ */
+export function getIngInRecipeStrengthRate(param: StrengthParameter): number {
+	return param.recipeBonus === 0
+		? 1
+		: (1 + param.recipeBonus / 100) *
+				(1 + recipeLevelBonus[param.recipeLevel] / 100);
+}
+
+/**
+ * Get the average strength multiplier for ingredients, assuming `usage`%
+ * of them are used in recipes and the rest are surplus.
+ * @param param Strength parameter.
+ * @param usage Percentage (0-100) of ingredients used in recipes.
+ * @returns The average strength multiplier.
+ */
+export function getRecipeUsageRate(
+	param: StrengthParameter,
+	usage: number,
+): number {
+	const r = usage / 100;
+	return getIngInRecipeStrengthRate(param) * r + (1 - r);
+}
+
+/**
  * Represents BonusEffects and the source of each bonus.
  */
 export interface BonusEffectsWithReason extends BonusEffects {
-	/** Probability of getting the big berry (0.12 means 12%) */
-	bigBerryRate: number;
-	/** Number of big berries obtained */
-	bigBerryCount: number;
+	/** Event item type */
+	eventItemType: "bigBerry" | "extraIng" | "none";
+	/** Probability of getting the event item (0.12 means 12%) */
+	eventItemRate: number;
+	/** Number of event items obtained */
+	eventItemCount: number;
 	/** The source of the skill trigger bonus (event or expert mode). */
 	skillTriggerReason: "event" | "ex" | "none";
 	/** The source of the skill level bonus (event or expert mode). */
@@ -441,13 +470,8 @@ class PokemonStrength {
 		);
 
 		// calc ingredient
-		const ingInRecipeStrengthRate =
-			param.recipeBonus === 0
-				? 1
-				: (1 + param.recipeBonus / 100) *
-					(1 + recipeLevelBonus[param.recipeLevel] / 100);
 		const ingStrengthRate =
-			(ingInRecipeStrengthRate * 0.8 + 0.2) *
+			getRecipeUsageRate(param, param.recipeUsage.help) *
 			(1 + param.fieldBonus / 100) *
 			bonus.dish;
 
@@ -455,6 +479,14 @@ class PokemonStrength {
 			...x,
 			strength: x.count * ingredientStrength[x.name] * ingStrengthRate,
 		}));
+		if (bonus.extraIng !== "") {
+			addExtraIngredient(
+				ingredients,
+				bonus.extraIng,
+				helpCount.eventItemCount,
+				ingStrengthRate,
+			);
+		}
 		const ingStrength = ingredients.reduce((p, c) => p + c.strength, 0);
 
 		// calc berry
@@ -482,7 +514,7 @@ class PokemonStrength {
 
 		// TODO: assume only psychic big berry
 		const bigBerry1Strength =
-			helpCount.bigBerryCount === 0
+			bonus.bigBerry === "" || helpCount.eventItemCount === 0
 				? 0
 				: getBerryStrength(
 						"psychic",
@@ -493,9 +525,9 @@ class PokemonStrength {
 						param.berryZone.psychic,
 					);
 		const bigBerryStrength =
-			helpCount.bigBerryCount === 0
+			bonus.bigBerry === "" || helpCount.eventItemCount === 0
 				? 0
-				: bigBerry1Strength * helpCount.bigBerryCount;
+				: bigBerry1Strength * helpCount.eventItemCount;
 		const berryTotalStrength = berryStrength + bigBerryStrength;
 
 		// calc skill
@@ -629,7 +661,11 @@ class PokemonStrength {
 	} {
 		const days = Math.ceil(param.period / 24);
 
-		let mainSkillBase = getSkillValue(mainSkill, skillLevel);
+		let mainSkillBase = getSkillValue(
+			mainSkill,
+			skillLevel,
+			mainSkill === "Helper Boost" ? param.helperBoostSpecies : undefined,
+		);
 		if (mainSkill.startsWith("Ingredient Magnet S")) {
 			// This event bonus is floored.
 			// (ref) https://x.com/nitoyon/status/1995228758182383941
@@ -660,13 +696,13 @@ class PokemonStrength {
 			return (ownStrengthPerHelp + 4 * this.teamMemberPerHelp) / 5;
 		};
 
-		const ingInRecipeStrengthRate =
-			param.recipeBonus === 0
-				? 1
-				: (1 + param.recipeBonus / 100) *
-					(1 + recipeLevelBonus[param.recipeLevel] / 100);
 		const rawIngFactor = (1 + param.fieldBonus / 100) * bonus.dish;
-		const ingFactor = (ingInRecipeStrengthRate * 0.8 + 0.2) * rawIngFactor;
+		const drawFactor =
+			getRecipeUsageRate(param, param.recipeUsage.draw) * rawIngFactor;
+		const plusFactor =
+			getRecipeUsageRate(param, param.recipeUsage.plus) * rawIngFactor;
+		const magnetFactor =
+			getRecipeUsageRate(param, param.recipeUsage.magnet) * rawIngFactor;
 
 		switch (mainSkill) {
 			case "Charge Energy S":
@@ -779,6 +815,16 @@ class PokemonStrength {
 					skillValuePerTrigger2: 0,
 				};
 
+			case "Skillful Help S":
+				return {
+					skillValue,
+					skillStrength: skillValue * computeStrengthPerHelp(),
+					skillValuePerTrigger,
+					skillValue2: 0,
+					skillStrength2: 0,
+					skillValuePerTrigger2: 0,
+				};
+
 			case "Helper Boost":
 				return {
 					skillValue,
@@ -843,13 +889,13 @@ class PokemonStrength {
 				);
 				return {
 					skillValue,
-					skillStrength: skillValue * averageIngredientStrength * rawIngFactor,
+					skillStrength: skillValue * averageIngredientStrength * magnetFactor,
 					skillValuePerTrigger,
 					skillValue2: ingCount * skillCount,
 					skillStrength2:
 						ingCount *
 						ingredientStrength[this.iv.pokemon.ing1.name] *
-						rawIngFactor *
+						plusFactor *
 						skillCount,
 					skillValuePerTrigger2: ingCount,
 				};
@@ -861,7 +907,7 @@ class PokemonStrength {
 					Math.floor(candyCount * bonus.ingredientMagnet) * presentCandyRate;
 				return {
 					skillValue,
-					skillStrength: skillValue * averageIngredientStrength * rawIngFactor,
+					skillStrength: skillValue * averageIngredientStrength * magnetFactor,
 					skillValuePerTrigger,
 					skillValue2: candyCount * skillCount,
 					skillStrength2: 0,
@@ -884,7 +930,7 @@ class PokemonStrength {
 			case "Ingredient Magnet S":
 				return {
 					skillValue,
-					skillStrength: skillValue * averageIngredientStrength * rawIngFactor,
+					skillStrength: skillValue * averageIngredientStrength * magnetFactor,
 					skillValuePerTrigger,
 					skillValue2: 0,
 					skillStrength2: 0,
@@ -894,7 +940,7 @@ class PokemonStrength {
 				const averageStrength = getAverageIngredientDrawStrength(this.iv);
 				return {
 					skillValue: skillValue,
-					skillStrength: skillValue * averageStrength * ingFactor,
+					skillStrength: skillValue * averageStrength * drawFactor,
 					skillValuePerTrigger,
 					skillValue2: 0,
 					skillStrength2: 0,
@@ -912,7 +958,7 @@ class PokemonStrength {
 				return {
 					skillValue: skillValue * superLuckIngRate,
 					skillStrength:
-						skillValue * superLuckIngRate * averageStrength * ingFactor,
+						skillValue * superLuckIngRate * averageStrength * drawFactor,
 					skillValuePerTrigger, // Dream shard is not included
 					skillValue2: shardsPerSkill * skillCount,
 					skillStrength2: 0,
@@ -924,7 +970,10 @@ class PokemonStrength {
 				return {
 					skillValue: skillValue * (1 + hyperCutterSuccess),
 					skillStrength:
-						skillValue * averageStrength * ingFactor * (1 + hyperCutterSuccess),
+						skillValue *
+						averageStrength *
+						drawFactor *
+						(1 + hyperCutterSuccess),
 					skillValuePerTrigger, // Additional ingredients are not included
 					skillValue2: 0,
 					skillStrength2: 0,
@@ -966,7 +1015,7 @@ class PokemonStrength {
 				const skillValuePerTrigger2 = getSkillSubValue(mainSkill, skillLevel);
 				return {
 					skillValue,
-					skillStrength: skillValue * averageIngredientStrength * rawIngFactor,
+					skillStrength: skillValue * averageIngredientStrength * magnetFactor,
 					skillValuePerTrigger,
 					skillValue2: skillValuePerTrigger2 * skillCount,
 					skillStrength2: 0,
@@ -986,6 +1035,17 @@ class PokemonStrength {
 					skillValue2: rate * skillCount,
 					skillStrength2: 0,
 					skillValuePerTrigger2: rate,
+				};
+			}
+			case "Cooking Advance S (Mystical Fire)": {
+				const skillValuePerTrigger2 = getSkillSubValue(mainSkill, skillLevel);
+				return {
+					skillValue,
+					skillStrength: skillValue * averageIngredientStrength * rawIngFactor,
+					skillValuePerTrigger,
+					skillValue2: skillValuePerTrigger2 * skillCount,
+					skillStrength2: 0,
+					skillValuePerTrigger2,
 				};
 			}
 			default:
@@ -1031,7 +1091,18 @@ class PokemonStrength {
 			param.customEventBonus,
 			this.iv.pokemon,
 		);
-		const bigBerryRate = getBigBerryRate(eventBonus.bigBerry, this.iv.pokemon);
+
+		// event item (big berry or extraIng)
+		const eventItem = getBigBerryRate(eventBonus.bigBerry, this.iv.pokemon);
+		let eventItemType: "bigBerry" | "extraIng" | "none" = "none";
+		if (eventItem.count > 0) {
+			eventItemType = "bigBerry";
+		}
+		if (targetEventBonus.extraIng !== "") {
+			eventItem.count = 1;
+			eventItem.rate = this.iv.ingredientRate;
+			eventItemType = "extraIng";
+		}
 
 		// whistle and help count (usual help) is not affected
 		// by the event and expert bonus except for dish bonus
@@ -1039,8 +1110,9 @@ class PokemonStrength {
 			return {
 				...emptyBonusEffects,
 				dish: eventBonus.dish,
-				bigBerryRate: 0,
-				bigBerryCount: 0,
+				eventItemType: "none",
+				eventItemRate: 0,
+				eventItemCount: 0,
 				skillTriggerReason: "none",
 				skillLevelReason: "none",
 				ingredientReason: "none",
@@ -1080,7 +1152,7 @@ class PokemonStrength {
 		const eventIngredient = targetEventBonus.ingredient;
 
 		const isCbex = param.fieldIndex === cbexFieldIndex;
-		const exCarryLimitAdd = isCbex ? cbexCarryLimitAdd : 0;
+		const exCarryLimitAdd = isCbex && isMainBerry ? cbexCarryLimitAdd : 0;
 
 		return {
 			skillTrigger: Math.max(expertSkillTrigger, eventSkillTrigger) as
@@ -1099,6 +1171,7 @@ class PokemonStrength {
 			berry: targetEventBonus.berry,
 			ingredient:
 				expertIngredient > eventIngredient ? expertIngredient : eventIngredient,
+			extraIng: targetEventBonus.extraIng,
 			carryLimitAdd:
 				targetEventBonus.carryLimitAdd +
 				eventBonus.globalCarryLimitAdd +
@@ -1114,8 +1187,9 @@ class PokemonStrength {
 			skillIngredient: eventBonus.skillIngredient,
 			berryBurst: eventBonus.berryBurst,
 			dish: eventBonus.dish,
-			bigBerryRate: bigBerryRate.rate,
-			bigBerryCount: bigBerryRate.count,
+			eventItemType: eventItemType,
+			eventItemRate: eventItem.rate,
+			eventItemCount: eventItem.count,
 			energyFromDish: eventBonus.energyFromDish,
 			fixedBerries: targetEventBonus.fixedBerries,
 			fixedAreas: targetEventBonus.fixedAreas,
@@ -1179,6 +1253,41 @@ class PokemonStrength {
 		const { types } = getCurrentFavoriteBerries(this.param);
 		return types.includes(this.iv.pokemon.type);
 	}
+}
+
+/**
+ * Add extra ingredients from an event to the ingredient list and update
+ * its strength with the extra bonus.
+ *
+ * @param ingredients Ingredient list to be updated.
+ * @param extraIng Extra ingredient name.
+ * @param eventItemCount The number of extra ingredients brought.
+ * @param ingStrengthRate Strength rate for ingredients.
+ */
+function addExtraIngredient(
+	ingredients: IngredientStrength[],
+	extraIng: IngredientName,
+	eventItemCount: number,
+	ingStrengthRate: number,
+): void {
+	let ing = ingredients.find((x) => x.name === extraIng);
+	if (ing === undefined) {
+		ing = {
+			name: extraIng,
+			count: 0,
+			overflowCount: 0,
+			helpCount: 0,
+			strength: 0,
+			countPerHelp: 1,
+			slots: [],
+		};
+		ingredients.push(ing);
+	}
+	ing.count += eventItemCount;
+	ing.helpCount += eventItemCount;
+	const extraBonus = 1.5;
+	ing.strength =
+		ing.count * ingredientStrength[ing.name] * ingStrengthRate * extraBonus;
 }
 
 /**
@@ -1371,6 +1480,7 @@ export function getBerryBurstTeam(
  * @param bonus Berry burst effect bonus.
  * @param skillLevel The skill level to use, overriding the default if necessary.
  * @param skillName The skill name, overriding the default if necessary.
+ * @param berryZoneRate Berry Zone rate by berry type (defaults to `param.berryZone`).
  * @returns An object containing:
  *   - `total`: Total Berry Burst strength from all team members.
  *   - `members`: Breakdown of each member’s contribution with:
@@ -1387,6 +1497,7 @@ export function calculateBerryBurstStrength(
 	bonus: number,
 	skillLevel?: number,
 	skillName?: MainSkillName,
+	berryZoneRate: Partial<Record<PokemonType, number>> = param.berryZone,
 ): {
 	total: number;
 	members: { total: number; perBerry: number; count: number }[];
@@ -1454,6 +1565,8 @@ export function calculateBerryBurstStrength(
 			levels[i],
 			param.fieldBonus,
 			calcBerryStrengthBonus(types[i], param),
+			false,
+			berryZoneRate[types[i]] ?? 0,
 		);
 		const count = i === 0 ? myBerryCount : othersBerryCount;
 		const total = perBerry * count;

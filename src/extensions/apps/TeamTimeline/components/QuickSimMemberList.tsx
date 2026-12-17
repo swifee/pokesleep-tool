@@ -17,7 +17,7 @@ import {
 import React, { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import PokemonIcon from "../../../../ui/IvCalc/PokemonIcon";
-import type PokemonBox from "../../../../util/PokemonBox";
+import type PokemonBox from "../../../../util/Box/PokemonBox";
 import {
 	isQuickSimUsageMode,
 	MINUTES_PER_DAY,
