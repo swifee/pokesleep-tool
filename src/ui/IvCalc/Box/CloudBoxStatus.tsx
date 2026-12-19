@@ -1,13 +1,21 @@
 import BackupIcon from "@mui/icons-material/Backup";
 import CloudIcon from "@mui/icons-material/Cloud";
 import CloudDoneIcon from "@mui/icons-material/CloudDone";
+import CloudOffIcon from "@mui/icons-material/CloudOff";
 import { Button, IconButton } from "@mui/material";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { SaveStatus } from "../../../util/Box/SaveTracker";
-import { SYNC_USER_IDS, SYNC_USER_NAMES } from "../../../util/ServerSync";
+import {
+	disableServerSync,
+	isServerSyncActive,
+	SERVER_SYNC_ENABLED,
+	SYNC_USER_IDS,
+	SYNC_USER_NAMES,
+} from "../../../util/ServerSync";
 import { useSyncUser } from "../../common/Hook";
 import ConfirmDialog from "../../Dialog/ConfirmDialog";
+import ServerSyncDialog from "../../ServerSyncDialog";
 
 /**
  * Shows the status of saving the box to the sync server, and lets the
@@ -18,6 +26,27 @@ const CloudBoxStatus = React.memo(
 		const { t } = useTranslation();
 		const { userId, setUserId } = useSyncUser();
 		const [noticeOpen, setNoticeOpen] = React.useState(false);
+		if (!SERVER_SYNC_ENABLED) {
+			return null;
+		}
+		if (!isServerSyncActive()) {
+			return (
+				<>
+					<IconButton
+						onClick={() => setNoticeOpen(true)}
+						size="small"
+						sx={{ color: "white", marginRight: "0.3rem" }}
+						title={t("enable server sync")}
+					>
+						<CloudOffIcon />
+					</IconButton>
+					<ServerSyncDialog
+						open={noticeOpen}
+						onClose={() => setNoticeOpen(false)}
+					/>
+				</>
+			);
+		}
 
 		const icon =
 			status === "saving" ? (
@@ -57,6 +86,11 @@ const CloudBoxStatus = React.memo(
 										{SYNC_USER_NAMES[id]}
 									</Button>
 								))}
+							</p>
+							<p>
+								<Button size="small" onClick={disableServerSync}>
+									{t("disable server sync")}
+								</Button>
 							</p>
 						</>
 					}

@@ -15,7 +15,72 @@ import type {
  */
 export const SYNC_API_BASE = "/pokesleep-api/api";
 
+/**
+ * Whether the self-hosted server sync is enabled in this build.
+ *
+ * Off by default: a plain clone/build uses localStorage only and never
+ * contacts the sync server. Enable it by building with
+ * `VITE_SERVER_SYNC=1` (the deploy script does this). The server has no
+ * human authentication, so only enable it in a closed environment such
+ * as a tailnet. See `server/README.md`.
+ */
+export const SERVER_SYNC_ENABLED =
+	// @ts-expect-error import.meta is provided by Vite (ESM build)
+	import.meta.env.VITE_SERVER_SYNC === "1";
+
 const USER_STORAGE_KEY = "PstSyncUser";
+const ENABLED_STORAGE_KEY = "PstSyncEnabled";
+
+/**
+ * Whether server sync is active on this device: the build must enable it
+ * and the user must have explicitly opted in on this device (stored in
+ * localStorage). Until then the app uses localStorage only and never
+ * uploads or overwrites anything, so the device that should become
+ * authoritative can opt in first.
+ */
+export function isServerSyncActive(): boolean {
+	if (!SERVER_SYNC_ENABLED) {
+		return false;
+	}
+	try {
+		return localStorage.getItem(ENABLED_STORAGE_KEY) === "1";
+	} catch {
+		return false;
+	}
+}
+
+/** Opt this device in to server sync as the given user (no reload). */
+export function enableServerSync(userId: SyncUserId): void {
+	try {
+		localStorage.setItem(USER_STORAGE_KEY, String(userId));
+		localStorage.setItem(ENABLED_STORAGE_KEY, "1");
+	} catch {
+		// ignore: sync stays inactive without localStorage
+	}
+}
+
+/** Opt this device out of server sync and reload with local data only. */
+export function disableServerSync(): void {
+	try {
+		localStorage.removeItem(ENABLED_STORAGE_KEY);
+	} catch {
+		// ignore
+	}
+	window.location.reload();
+}
+
+/**
+ * Whether the server box for the user is already initialized. When it is,
+ * enabling sync on this device overwrites the local box, so the UI asks
+ * for confirmation first. Throws when the server cannot be reached.
+ */
+export async function isServerBoxInitialized(
+	userId: SyncUserId,
+): Promise<boolean> {
+	const { needsInit } = await new HttpBoxApi(userId).getBoxItems();
+	return !needsInit;
+}
+
 export const SYNC_USER_IDS = [1, 2] as const;
 export type SyncUserId = (typeof SYNC_USER_IDS)[number];
 
@@ -147,6 +212,9 @@ function scheduleKvPush(userId: SyncUserId): void {
 export async function syncTimelineKv(
 	userId: SyncUserId = getSyncUserId(),
 ): Promise<void> {
+	if (!isServerSyncActive()) {
+		return;
+	}
 	try {
 		const { entries, initialized } = await requestJson<{
 			entries: Record<string, string>;
@@ -213,6 +281,9 @@ export async function syncTimelineKv(
 export async function syncBoxMirror(
 	userId: SyncUserId = getSyncUserId(),
 ): Promise<void> {
+	if (!isServerSyncActive()) {
+		return;
+	}
 	try {
 		const api = new HttpBoxApi(userId);
 		const { items, needsInit } = await api.getBoxItems();

@@ -1,11 +1,34 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
 import {
-	getSyncUserId,
-	HttpBoxApi,
-	isSyncedKvKey,
-	syncBoxMirror,
-	syncTimelineKv,
-} from "./ServerSync";
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	test,
+	vi,
+} from "vitest";
+import type * as ServerSyncModule from "./ServerSync";
+
+// Server sync is opt-in at build time; enable it for the sync tests below.
+// The disabled-by-default behavior is covered in its own describe block.
+let getSyncUserId: typeof ServerSyncModule.getSyncUserId;
+let HttpBoxApi: typeof ServerSyncModule.HttpBoxApi;
+let isSyncedKvKey: typeof ServerSyncModule.isSyncedKvKey;
+let syncBoxMirror: typeof ServerSyncModule.syncBoxMirror;
+let syncTimelineKv: typeof ServerSyncModule.syncTimelineKv;
+
+beforeAll(async () => {
+	vi.stubEnv("VITE_SERVER_SYNC", "1");
+	vi.resetModules();
+	const mod = await import("./ServerSync.js");
+	expect(mod.SERVER_SYNC_ENABLED).toBe(true);
+	localStorage.setItem("PstSyncEnabled", "1");
+	getSyncUserId = mod.getSyncUserId;
+	HttpBoxApi = mod.HttpBoxApi;
+	isSyncedKvKey = mod.isSyncedKvKey;
+	syncBoxMirror = mod.syncBoxMirror;
+	syncTimelineKv = mod.syncTimelineKv;
+});
 
 function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => ({
@@ -20,6 +43,11 @@ function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
 afterEach(() => {
 	vi.unstubAllGlobals();
 	localStorage.clear();
+});
+
+beforeEach(() => {
+	// Opt this device in; the not-opted-in case is covered separately.
+	localStorage.setItem("PstSyncEnabled", "1");
 });
 
 describe("getSyncUserId", () => {
@@ -117,5 +145,50 @@ describe("syncTimelineKv", () => {
 		await syncTimelineKv(1);
 		expect(localStorage.getItem("PstTeamTimelineTeamSetsV1")).toBe("new");
 		expect(localStorage.getItem("PstTeamTimelineConfig")).toBeNull();
+	});
+});
+
+describe("server sync disabled by default", () => {
+	test("sync functions do not fetch when VITE_SERVER_SYNC is unset", async () => {
+		vi.stubEnv("VITE_SERVER_SYNC", "");
+		vi.resetModules();
+		const mod = await import("./ServerSync.js");
+		expect(mod.SERVER_SYNC_ENABLED).toBe(false);
+		const fetchMock = mockFetch(() => ({}));
+		localStorage.setItem("PstPokeBox", JSON.stringify(["keep"]));
+		localStorage.setItem("PstTeamTimelineTeamSetsV1", "keep");
+		await mod.syncBoxMirror(1);
+		await mod.syncTimelineKv(1);
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(localStorage.getItem("PstPokeBox")).toBe(JSON.stringify(["keep"]));
+		expect(localStorage.getItem("PstTeamTimelineTeamSetsV1")).toBe("keep");
+		vi.unstubAllEnvs();
+	});
+});
+
+describe("device not opted in", () => {
+	test("no sync until explicitly enabled on this device", async () => {
+		vi.stubEnv("VITE_SERVER_SYNC", "1");
+		vi.resetModules();
+		const mod = await import("./ServerSync.js");
+		expect(mod.SERVER_SYNC_ENABLED).toBe(true);
+		localStorage.removeItem("PstSyncEnabled");
+		expect(mod.isServerSyncActive()).toBe(false);
+		const fetchMock = mockFetch(() => ({
+			items: [],
+			needsInit: true,
+			entries: {},
+			initialized: false,
+		}));
+		await mod.syncBoxMirror(1);
+		await mod.syncTimelineKv(1);
+		expect(fetchMock).not.toHaveBeenCalled();
+
+		mod.enableServerSync(2);
+		expect(mod.isServerSyncActive()).toBe(true);
+		expect(mod.getSyncUserId()).toBe(2);
+		await mod.syncBoxMirror(2);
+		expect(fetchMock).toHaveBeenCalled();
+		vi.unstubAllEnvs();
 	});
 });

@@ -17,7 +17,13 @@ import { styled } from "@mui/system";
 import type React from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SYNC_USER_IDS, SYNC_USER_NAMES } from "../util/ServerSync";
+import {
+	disableServerSync,
+	isServerSyncActive,
+	SERVER_SYNC_ENABLED,
+	SYNC_USER_IDS,
+	SYNC_USER_NAMES,
+} from "../util/ServerSync";
 import type AppConfig from "./AppConfig";
 import type { AppType } from "./AppConfig";
 import { useSyncUser } from "./common/Hook";
@@ -26,6 +32,7 @@ import FaqDialog from "./Dialog/FaqDialog";
 import HowToDialog from "./Dialog/HowToDialog";
 import NewsListDialog from "./Dialog/NewsListDialog";
 import SettingsDialog from "./Dialog/SettingsDialog";
+import ServerSyncDialog from "./ServerSyncDialog";
 
 interface ToolBarProps {
 	app: AppType;
@@ -103,6 +110,8 @@ export default function ToolBar({
 		setIsFaqDialogOpen(false);
 	};
 	const { userId, setUserId } = useSyncUser();
+	const [isSyncDialogOpen, setIsSyncDialogOpen] = useState(false);
+	const syncActive = isServerSyncActive();
 
 	return (
 		<StyledAppBar>
@@ -173,24 +182,56 @@ export default function ToolBar({
 					</ListItemIcon>
 					{t("settings")}
 				</MenuItem>
-				<Divider />
-				{SYNC_USER_IDS.map((id) => (
+				{SERVER_SYNC_ENABLED && <Divider />}
+				{SERVER_SYNC_ENABLED && !syncActive && (
 					<MenuItem
-						key={id}
 						onClick={() => {
 							setMoreMenuAnchor(null);
-							if (id !== userId) {
-								setUserId(id);
-							}
+							setIsSyncDialogOpen(true);
 						}}
 					>
 						<ListItemIcon>
-							{id === userId ? <CheckIcon /> : <Icon />}
+							<Icon />
 						</ListItemIcon>
-						{SYNC_USER_NAMES[id]}
+						{t("enable server sync")}
 					</MenuItem>
-				))}
+				)}
+				{SERVER_SYNC_ENABLED &&
+					syncActive &&
+					SYNC_USER_IDS.map((id) => (
+						<MenuItem
+							key={id}
+							onClick={() => {
+								setMoreMenuAnchor(null);
+								if (id !== userId) {
+									setUserId(id);
+								}
+							}}
+						>
+							<ListItemIcon>
+								{id === userId ? <CheckIcon /> : <Icon />}
+							</ListItemIcon>
+							{SYNC_USER_NAMES[id]}
+						</MenuItem>
+					))}
+				{SERVER_SYNC_ENABLED && syncActive && (
+					<MenuItem
+						onClick={() => {
+							setMoreMenuAnchor(null);
+							disableServerSync();
+						}}
+					>
+						<ListItemIcon>
+							<Icon />
+						</ListItemIcon>
+						{t("disable server sync")}
+					</MenuItem>
+				)}
 			</Menu>
+			<ServerSyncDialog
+				open={isSyncDialogOpen}
+				onClose={() => setIsSyncDialogOpen(false)}
+			/>
 			<AboutDialog open={isAboutDialogOpen} onClose={onAboutDialogClose} />
 			<HowToDialog
 				app={app}

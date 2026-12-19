@@ -5,7 +5,11 @@ import type PokemonBox from "../../util/Box/PokemonBox";
 import type { PokemonBoxItem } from "../../util/Box/PokemonBox";
 import { RemoteBoxRepository } from "../../util/Box/RemoteBoxRepository";
 import { type SaveStatus, SaveTracker } from "../../util/Box/SaveTracker";
-import { HttpBoxApi, type SyncUserId } from "../../util/ServerSync";
+import {
+	HttpBoxApi,
+	isServerSyncActive,
+	type SyncUserId,
+} from "../../util/ServerSync";
 import type { BoxStatus, IvAction } from "./IvState";
 
 /**
@@ -60,7 +64,9 @@ export function useBoxSync(
 		const repo =
 			cached !== null && cached.userId === userId
 				? cached.repo
-				: new RemoteBoxRepository(new HttpBoxApi(userId));
+				: isServerSyncActive()
+					? new RemoteBoxRepository(new HttpBoxApi(userId))
+					: new LocalBoxRepository();
 		repoRef.current = { userId, repo };
 		repo
 			.load()

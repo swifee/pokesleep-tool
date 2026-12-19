@@ -153,6 +153,9 @@ report_source_revision() {
 }
 
 build_artifacts() {
+	# This deployment uses the self-hosted sync server (see server/README.md).
+	# Plain builds leave server sync off; only the deploy build enables it.
+	export VITE_SERVER_SYNC=1
 	if [ "$skip_verify" = true ]; then
 		log "Building (verification skipped)"
 		npm run build
