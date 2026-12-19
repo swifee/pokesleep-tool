@@ -111,7 +111,7 @@
 	"export message2 sync": "$t(export message2) (오른쪽 위의 메뉴에서 $t(login)하면 기기 간에 자동으로 동기화할 수 있습니다)",
 	"export message2": "박스 내의 포켓몬을 다른 환경으로 옮기려면, 다음 데이터를 대상 환경에서 가져오십시오.",
 	"box sync notice": "Google 계정으로 $t(login)하면 박스 내의 포켓몬을 기기 간에 동기화할 수 있습니다.",
-	"box synced notice": "박스 내의 포켓몬은 클라우드에 저장되어 있습니다. 다른 기기에서도 $t(login)하면 같은 박스를 볼 수 있습니다.",
+	"box synced notice": "The Pokémon in your box are saved on the sync server. Enable server sync on your other devices to access the same box.",
 	"box data": "박스 정보",
 	"copy to clipboard": "클립보드에 복사",
 	"copied to clipboard": "클립보드에 복사되었습니다.",
@@ -343,5 +343,10 @@
 	"skill count": "스킬 수",
 	"total": "합계",
 	"sometimes": "가끔",
-	"select subskill at level xxx": "<level/>의 서브 스킬을 선택해주세요"
+	"select subskill at level xxx": "<level/>의 서브 스킬을 선택해주세요",
+	"enable server sync": "Enable server sync",
+	"disable server sync": "Disable server sync",
+	"server sync enable notice": "Enable server sync on this device? Choose a user. If the server has no data for that user yet, this device's box and settings become the server data.",
+	"server sync overwrite confirm": "The server already has data for this user. Enabling sync will overwrite this device's local box and settings with the server data. Continue?",
+	"server sync unavailable": "Could not reach the sync server. Sync was not enabled."
 }

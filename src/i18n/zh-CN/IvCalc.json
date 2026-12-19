@@ -108,7 +108,7 @@
 	"export message2 sync": "$t(export message2)（从右上角的菜单$t(login)后，即可在设备之间自动同步）",
 	"export message2": "要将盒子中的宝可梦转移到另一个环境，请在目标环境中导入以下数据。",
 	"box sync notice": "使用 Google 帐号$t(login)后，即可在设备之间同步盒子中的宝可梦。",
-	"box synced notice": "盒子中的宝可梦已保存到云端。在其他设备上也$t(login)后，即可查看相同的盒子。",
+	"box synced notice": "The Pokémon in your box are saved on the sync server. Enable server sync on your other devices to access the same box.",
 	"box data": "盒子详情",
 	"copy to clipboard": "复制到剪贴板",
 	"copied to clipboard": "已复制到剪贴板。",
@@ -340,5 +340,10 @@
 	"skill count": "技能次数",
 	"total": "合计",
 	"sometimes": "有时候",
-	"select subskill at level xxx": "请选择 <level/> 的副技能"
+	"select subskill at level xxx": "请选择 <level/> 的副技能",
+	"enable server sync": "Enable server sync",
+	"disable server sync": "Disable server sync",
+	"server sync enable notice": "Enable server sync on this device? Choose a user. If the server has no data for that user yet, this device's box and settings become the server data.",
+	"server sync overwrite confirm": "The server already has data for this user. Enabling sync will overwrite this device's local box and settings with the server data. Continue?",
+	"server sync unavailable": "Could not reach the sync server. Sync was not enabled."
 }

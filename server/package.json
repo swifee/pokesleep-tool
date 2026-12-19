@@ -1,0 +1,14 @@
+{
+	"description": "Self-hosted storage server for pokesleep-tool (box sync, kv store, agent API)",
+	"engines": {
+		"node": ">=22.5.0"
+	},
+	"name": "pokesleep-tool-server",
+	"private": true,
+	"scripts": {
+		"start": "node index.js",
+		"test": "node --test \"test/*.js\""
+	},
+	"type": "module",
+	"version": "0.1.0"
+}

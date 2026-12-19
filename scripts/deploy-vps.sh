@@ -153,6 +153,9 @@ report_source_revision() {
 }
 
 build_artifacts() {
+	# This deployment uses the self-hosted sync server (see server/README.md).
+	# Plain builds leave server sync off; only the deploy build enables it.
+	export VITE_SERVER_SYNC=1
 	if [ "$skip_verify" = true ]; then
 		log "Building (verification skipped)"
 		npm run build
@@ -188,7 +191,7 @@ upload() {
 	log "Uploading dist/ to $(ssh_target):${DEPLOY_REMOTE_DIR}"
 	tar -C "$DIST_DIR" -cf - . |
 		MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' ssh "${ssh_opts[@]}" "$(ssh_target)" \
-			"set -e; find '${DEPLOY_REMOTE_DIR}' -mindepth 1 -delete; tar -C '${DEPLOY_REMOTE_DIR}' -xf -"
+			"set -e; find '${DEPLOY_REMOTE_DIR}' -mindepth 1 -delete; tar -C '${DEPLOY_REMOTE_DIR}' -xf -; chmod -R a+rX '${DEPLOY_REMOTE_DIR}'"
 }
 
 print_plan() {

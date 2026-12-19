@@ -90,6 +90,14 @@ export default defineConfig({
 	},
 	server: {
 		open: true,
+		// Dev only: proxy to the sync server (server/, port 3002).
+		// In production Caddy proxies /pokesleep-api/* the same way.
+		proxy: {
+			"/pokesleep-api": {
+				target: "http://127.0.0.1:3002",
+				rewrite: (path) => path.replace(/^\/pokesleep-api/, ""),
+			},
+		},
 	},
 	test: {
 		globals: true,
@@ -98,7 +106,7 @@ export default defineConfig({
 		environment: "jsdom",
 		isolate: true, // Keep per-file isolation (upstream)
 		// .claude/ holds local worktrees of this repo; never test their copies from the root
-		exclude: [...configDefaults.exclude, "**/.claude/**"],
+		exclude: [...configDefaults.exclude, "**/.claude/**", "**/server/**"],
 	},
 });
 

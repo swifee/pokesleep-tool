@@ -1,45 +1,47 @@
-import type { User } from "firebase/auth";
 import React from "react";
 import { type BoxRepository, diffBoxItems } from "../../util/Box/BoxRepository";
 import { LocalBoxRepository } from "../../util/Box/LocalBoxRepository";
 import type PokemonBox from "../../util/Box/PokemonBox";
 import type { PokemonBoxItem } from "../../util/Box/PokemonBox";
+import { RemoteBoxRepository } from "../../util/Box/RemoteBoxRepository";
 import { type SaveStatus, SaveTracker } from "../../util/Box/SaveTracker";
+import {
+	HttpBoxApi,
+	isServerSyncActive,
+	type SyncUserId,
+} from "../../util/ServerSync";
 import type { BoxStatus, IvAction } from "./IvState";
-
-const loadFirebaseBoxRepository = () =>
-	import("../../util/Firebase/BoxRepository.js");
 
 /**
  * Custom React hook to load and save the box.
  *
- * The box is loaded from localStorage when signed out, and from the cloud
- * when signed in. Changes of `box` are saved to the same storage.
- * When the cloud box has never been initialized, items in localStorage
- * are imported.
- * Saving to the cloud is reported as the returned status, and leaving the
- * page while saving is warned.
+ * The box is loaded from the self-hosted sync server for the selected
+ * user, and changes of `box` are saved back to it. When the server box
+ * has never been initialized, items in localStorage are imported (the
+ * first synced device becomes authoritative). If the server cannot be
+ * reached, the local box is used as a fallback.
+ * Saving is reported as the returned status, and leaving the page while
+ * saving is warned.
  *
  * @param box Current box.
  * @param boxStatus Current box status.
  * @param reloadCount Reload the box when this value changes.
- * @param user Signed-in user, null when signed out, or undefined while
- *             the sign-in state is not yet known.
+ * @param userId Selected sync user.
  * @param dispatch Dispatch function of IvState.
- * @returns Status of saving to the cloud.
+ * @returns Status of saving to the server.
  *          `saved` returns to `idle` after a while.
  */
 export function useBoxSync(
 	box: PokemonBox,
 	boxStatus: BoxStatus,
 	reloadCount: number,
-	user: User | null | undefined,
+	userId: SyncUserId,
 	dispatch: (action: IvAction) => void,
 ): SaveStatus {
 	// Repository of the current user.
 	// Reused on reload so that it can wait for pending saves.
 	const repoRef = React.useRef<{
-		uid: string | null;
+		userId: SyncUserId;
 		repo: BoxRepository;
 	} | null>(null);
 	// Repository and the items last loaded from or saved to it
@@ -52,38 +54,31 @@ export function useBoxSync(
 	const isSaving = saveStatus === "saving";
 
 	// Load the box when the user changes or reload is requested.
-	// The user object may change without changing uid (e.g. token refresh),
-	// so keep it in a ref and depend only on uid.
-	const userRef = React.useRef(user);
-	userRef.current = user;
-	const uid = user === undefined ? undefined : (user?.uid ?? null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reload when reloadCount changes
 	React.useEffect(() => {
-		if (uid === undefined) {
-			return;
-		}
 		let cancelled = false;
 		syncRef.current = null;
 		dispatch({ type: "boxLoading" });
 
 		const cached = repoRef.current;
-		const repoPromise =
-			cached !== null && cached.uid === uid
-				? Promise.resolve(cached.repo)
-				: createRepository(userRef.current ?? null).then((repo) => {
-						repoRef.current = { uid, repo };
-						return repo;
-					});
-		repoPromise
-			.then(async (repo) => {
-				const { items, needsInit } = await repo.load();
+		const repo =
+			cached !== null && cached.userId === userId
+				? cached.repo
+				: isServerSyncActive()
+					? new RemoteBoxRepository(new HttpBoxApi(userId))
+					: new LocalBoxRepository();
+		repoRef.current = { userId, repo };
+		repo
+			.load()
+			.then(async ({ items, needsInit }) => {
 				if (cancelled) {
 					return;
 				}
 				syncRef.current = { repo, items };
 				dispatch({ type: "boxLoaded", payload: { items } });
+				mirrorBoxToLocalStorage(items);
 
-				// Import the local box into the uninitialized cloud box.
+				// Import the local box into the uninitialized server box.
 				// Imported items are saved in the background like other changes.
 				if (needsInit) {
 					const localItems = await loadLocalItems();
@@ -95,16 +90,34 @@ export function useBoxSync(
 					}
 				}
 			})
-			.catch((e: unknown) => {
+			.catch(async (e: unknown) => {
+				// Server unreachable: fall back to the local box so the app
+				// stays usable. Changes are saved locally only.
 				console.error(e);
-				if (!cancelled) {
-					dispatch({ type: "boxLoadFailed" });
+				const localRepo = new LocalBoxRepository();
+				try {
+					const { items } = await localRepo.load();
+					if (!cancelled) {
+						syncRef.current = { repo: localRepo, items };
+						dispatch({ type: "boxLoaded", payload: { items } });
+						dispatch({
+							type: "showAlert",
+							payload: {
+								message: "sync server unavailable; using local box",
+							},
+						});
+					}
+				} catch (e2) {
+					console.error(e2);
+					if (!cancelled) {
+						dispatch({ type: "boxLoadFailed" });
+					}
 				}
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [uid, reloadCount, dispatch]);
+	}, [userId, reloadCount, dispatch]);
 
 	// Save the changes of the box
 	React.useEffect(() => {
@@ -118,7 +131,9 @@ export function useBoxSync(
 			return;
 		}
 
-		let promise = sync.repo.apply(ops, box.items);
+		let promise = sync.repo
+			.apply(ops, box.items)
+			.then(() => mirrorBoxToLocalStorage(box.items));
 		if (sync.repo.isRemote) {
 			promise = tracker.track(promise);
 		}
@@ -174,14 +189,16 @@ async function loadLocalItems(): Promise<PokemonBoxItem[]> {
 }
 
 /**
- * Create a box repository for the user.
- * @param user Signed-in user, or null when signed out.
- * @returns Created repository.
+ * Mirror the box into localStorage (`PstPokeBox`) so TeamTimeline and
+ * offline fallback see the same data.
  */
-async function createRepository(user: User | null): Promise<BoxRepository> {
-	if (user === null) {
-		return new LocalBoxRepository();
+function mirrorBoxToLocalStorage(items: PokemonBoxItem[]): void {
+	try {
+		localStorage.setItem(
+			"PstPokeBox",
+			JSON.stringify(items.map((x) => x.serialize())),
+		);
+	} catch (e) {
+		console.error(e);
 	}
-	const mod = await loadFirebaseBoxRepository();
-	return mod.createFirebaseBoxRepository();
 }

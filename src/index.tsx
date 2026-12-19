@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import i18n, { loadLanguage } from "./i18n";
 import App from "./ui/App";
 import { loadConfig, saveConfig } from "./ui/AppConfig";
+import { syncBoxMirror, syncTimelineKv } from "./util/ServerSync";
 
 (async () => {
 	// add error handler
@@ -27,6 +28,13 @@ import { loadConfig, saveConfig } from "./ui/AppConfig";
 	const config = loadConfig(language);
 	config.pwacnt++;
 	saveConfig(config);
+	// Sync box and timeline settings from the self-hosted server before
+	// rendering, so every screen starts from the server data. Timeouts and
+	// failures fall back to local data inside the sync functions.
+	await Promise.race([
+		Promise.all([syncBoxMirror(), syncTimelineKv()]),
+		new Promise((resolve) => setTimeout(resolve, 3000)),
+	]);
 	await loadLanguage(config.language);
 	i18n.changeLanguage(config.language);
 
