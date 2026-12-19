@@ -1,0 +1,13 @@
+# Caddy snippet: expose the storage server under /pokesleep-api/* on the
+# existing (tailnet-only) site. Paste inside the site block that already
+# serves pokesleep-tool, then reload Caddy.
+#
+# handle_path strips the /pokesleep-api prefix, so the frontend calls
+# e.g. /pokesleep-api/api/box?user=1 and the server sees /api/box?user=1.
+#
+# The human API has no authentication, so this must only be reachable
+# from inside the tailnet. Do not add this to a public site.
+
+handle_path /pokesleep-api/* {
+	reverse_proxy 127.0.0.1:3002
+}
