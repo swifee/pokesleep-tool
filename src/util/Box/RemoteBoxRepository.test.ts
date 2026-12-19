@@ -1,32 +1,32 @@
 import { describe, expect, test } from "vitest";
-import { diffBoxItems } from "../Box/BoxRepository";
-import PokemonBox, { PokemonBoxItem } from "../Box/PokemonBox";
 import PokemonIv from "../PokemonIv";
-import { type BoxApi, FakeBoxApi } from "./BoxApi";
-import { FirebaseBoxRepository } from "./BoxRepository";
+import { diffBoxItems } from "./BoxRepository";
+import PokemonBox, { PokemonBoxItem } from "./PokemonBox";
+import { type BoxApi, FakeBoxApi } from "./RemoteBoxApi";
+import { RemoteBoxRepository } from "./RemoteBoxRepository";
 
 function createApi(): BoxApi {
 	return new FakeBoxApi();
 }
 
 /** Load items from the repository */
-async function load(repo: FirebaseBoxRepository): Promise<PokemonBoxItem[]> {
+async function load(repo: RemoteBoxRepository): Promise<PokemonBoxItem[]> {
 	return (await repo.load()).items;
 }
 
 /** Apply box changes to the repository */
 async function save(
-	repo: FirebaseBoxRepository,
+	repo: RemoteBoxRepository,
 	prev: PokemonBox,
 	next: PokemonBox,
 ): Promise<void> {
 	await repo.apply(diffBoxItems(prev.items, next.items), next.items);
 }
 
-describe("FirebaseBoxRepository", () => {
+describe("RemoteBoxRepository", () => {
 	test("saves added, updated and removed items", async () => {
 		const api = createApi();
-		const repo = new FirebaseBoxRepository(api);
+		const repo = new RemoteBoxRepository(api);
 		const box0 = new PokemonBox(await load(repo));
 		expect(box0.items).toEqual([]);
 
@@ -45,7 +45,7 @@ describe("FirebaseBoxRepository", () => {
 		box2.add(new PokemonBoxItem(new PokemonIv({ pokemonName: "Bulbasaur" })));
 		await save(repo, box1, box2);
 
-		const loaded = await load(new FirebaseBoxRepository(api));
+		const loaded = await load(new RemoteBoxRepository(api));
 		expect(loaded.map((x) => x.serialize())).toEqual(
 			box2.items.map((x) => x.serialize()),
 		);
@@ -53,7 +53,7 @@ describe("FirebaseBoxRepository", () => {
 
 	test("needs init until items are added", async () => {
 		const api = createApi();
-		const repo = new FirebaseBoxRepository(api);
+		const repo = new RemoteBoxRepository(api);
 		expect((await repo.load()).needsInit).toBe(true);
 
 		const box0 = new PokemonBox();
@@ -73,27 +73,27 @@ describe("FirebaseBoxRepository", () => {
 
 	test("keeps IDs of loaded items", async () => {
 		const api = createApi();
-		const repo1 = new FirebaseBoxRepository(api);
+		const repo1 = new RemoteBoxRepository(api);
 		const box0 = new PokemonBox();
 		const box1 = new PokemonBox();
 		box1.add(new PokemonBoxItem(new PokemonIv({ pokemonName: "Pikachu" })));
 		await save(repo1, box0, box1);
 
 		// Load with another repository, which renumbers the item IDs
-		const repo2 = new FirebaseBoxRepository(api);
+		const repo2 = new RemoteBoxRepository(api);
 		const box2 = new PokemonBox(await load(repo2));
 		const box3 = new PokemonBox(box2.items);
 		box3.set(box2.items[0].id, box2.items[0].iv, "nick");
 		await save(repo2, box2, box3);
 
-		const loaded = await load(new FirebaseBoxRepository(api));
+		const loaded = await load(new RemoteBoxRepository(api));
 		expect(loaded.length).toBe(1);
 		expect(loaded[0].nickname).toBe("nick");
 	});
 
 	test("sends changes in order without waiting", async () => {
 		const api = createApi();
-		const repo = new FirebaseBoxRepository(api);
+		const repo = new RemoteBoxRepository(api);
 		const box0 = new PokemonBox();
 		const box1 = new PokemonBox(box0.items);
 		const id = box1.add(
@@ -107,12 +107,12 @@ describe("FirebaseBoxRepository", () => {
 		const p2 = save(repo, box1, box2);
 		await Promise.all([p1, p2]);
 
-		expect(await load(new FirebaseBoxRepository(api))).toEqual([]);
+		expect(await load(new RemoteBoxRepository(api))).toEqual([]);
 	});
 
 	test("updates an item before add completes", async () => {
 		const api = createApi();
-		const repo = new FirebaseBoxRepository(api);
+		const repo = new RemoteBoxRepository(api);
 		const box0 = new PokemonBox();
 		const box1 = new PokemonBox(box0.items);
 		const id = box1.add(
@@ -125,13 +125,13 @@ describe("FirebaseBoxRepository", () => {
 		const p2 = save(repo, box1, box2);
 		await Promise.all([p1, p2]);
 
-		const loaded = await load(new FirebaseBoxRepository(api));
+		const loaded = await load(new RemoteBoxRepository(api));
 		expect(loaded.map((x) => x.nickname)).toEqual(["nick"]);
 	});
 
 	test("loads after pending saves complete", async () => {
 		const api = createApi();
-		const repo = new FirebaseBoxRepository(api);
+		const repo = new RemoteBoxRepository(api);
 		const box0 = new PokemonBox();
 		const box1 = new PokemonBox();
 		box1.add(new PokemonBoxItem(new PokemonIv({ pokemonName: "Pikachu" })));
@@ -153,7 +153,7 @@ describe("FirebaseBoxRepository", () => {
 			updateBoxItems: (entries) => api.updateBoxItems(entries),
 			deleteBoxItems: (ids) => api.deleteBoxItems(ids),
 		};
-		const repo = new FirebaseBoxRepository(failingApi);
+		const repo = new RemoteBoxRepository(failingApi);
 		const box0 = new PokemonBox();
 		const box1 = new PokemonBox();
 		box1.add(new PokemonBoxItem(new PokemonIv({ pokemonName: "Pikachu" })));
@@ -176,7 +176,7 @@ describe("FirebaseBoxRepository", () => {
 			updateBoxItems: (entries) => api.updateBoxItems(entries),
 			deleteBoxItems: (ids) => api.deleteBoxItems(ids),
 		};
-		const repo = new FirebaseBoxRepository(failingApi);
+		const repo = new RemoteBoxRepository(failingApi);
 		const box0 = new PokemonBox();
 		const box1 = new PokemonBox();
 		const id = box1.add(
@@ -189,7 +189,7 @@ describe("FirebaseBoxRepository", () => {
 		box2.set(id, new PokemonIv({ pokemonName: "Pikachu" }), "nick");
 		await save(repo, box1, box2);
 
-		const loaded = await load(new FirebaseBoxRepository(api));
+		const loaded = await load(new RemoteBoxRepository(api));
 		expect(loaded.map((x) => x.nickname)).toEqual(["nick"]);
 	});
 });

@@ -424,7 +424,9 @@ interface TeamTimelineAppProps {
  * Load the user's box from localStorage synchronously.
  * Upstream removed PokemonBox.load() in favour of BoxRepository (async);
  * TeamTimeline initialises its runtime box during render, so it reads the
- * same "PstPokeBox" entry directly. Cloud-synced boxes are not reflected.
+ * same "PstPokeBox" entry directly. That entry is mirrored from the sync
+ * server before rendering (see util/ServerSync.syncBoxMirror), so the
+ * server box is reflected here.
  */
 function loadUserBoxFromLocalStorage(): PokemonBox {
 	try {
