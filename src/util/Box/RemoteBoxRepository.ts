@@ -1,28 +1,24 @@
-import type { BoxLoadResult, BoxOp, BoxRepository } from "../Box/BoxRepository";
+import type { BoxLoadResult, BoxOp, BoxRepository } from "./BoxRepository";
 import PokemonBox, {
 	deserializeBoxItem,
 	type PokemonBoxItem,
-} from "../Box/PokemonBox";
-import type { BoxApi, RemoteBoxEntry } from "./BoxApi";
-import { FunctionsBoxApi } from "./FunctionsBoxApi";
-
-// Load this module with dynamic import() so that the Firebase SDK used by
-// the API is not included in the initial bundle.
+} from "./PokemonBox";
+import type { BoxApi, RemoteBoxEntry } from "./RemoteBoxApi";
 
 /**
- * Box repository that saves each item to the cloud.
+ * Box repository that saves each item to the server.
  *
  * PokemonBoxItem.id is renumbered on every load, so this class keeps
- * the mapping from the item ID to the ID in the cloud.
+ * the mapping from the item ID to the ID on the server.
  */
-export class FirebaseBoxRepository implements BoxRepository {
+export class RemoteBoxRepository implements BoxRepository {
 	readonly isRemote = true;
 	private readonly api: BoxApi;
 	private readonly keys = new Map<number, string>();
 	private queue: Promise<void> = Promise.resolve();
 
 	/**
-	 * Initialize FirebaseBoxRepository.
+	 * Initialize RemoteBoxRepository.
 	 * @param api Cloud API.
 	 */
 	constructor(api: BoxApi) {
@@ -95,14 +91,4 @@ export class FirebaseBoxRepository implements BoxRepository {
 			});
 		}
 	}
-}
-
-/**
- * Create a box repository for the signed-in user.
- *
- * The API identifies the user by the ID token of the signed-in user.
- * @returns Created repository.
- */
-export function createFirebaseBoxRepository(): BoxRepository {
-	return new FirebaseBoxRepository(new FunctionsBoxApi());
 }

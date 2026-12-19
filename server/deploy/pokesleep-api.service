@@ -1,0 +1,43 @@
+# systemd unit example for the pokesleep-tool storage server.
+#
+# Install:
+#   sudo cp pokesleep-api.service /etc/systemd/system/
+#   sudoedit /etc/pokesleep-api.env        # AGENT_TOKEN=<generated token>
+#   sudo chmod 600 /etc/pokesleep-api.env
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now pokesleep-api
+#
+# Adjust WorkingDirectory / ExecStart paths to where the repository and
+# Node.js (>= 22.5) actually live on the host. The database is kept in
+# /var/lib/pokesleep-api via StateDirectory, outside the repository.
+
+[Unit]
+Description=pokesleep-tool storage server
+After=network.target
+
+[Service]
+Type=simple
+# Run as an unprivileged user; create one if needed:
+#   sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin pokesleep
+User=pokesleep
+Group=pokesleep
+WorkingDirectory=/opt/pokesleep-tool/server
+ExecStart=/usr/bin/node index.js
+Environment=HOST=127.0.0.1
+Environment=PORT=3002
+Environment=DB_PATH=/var/lib/pokesleep-api/pokesleep.db
+# AGENT_TOKEN must be set in this file (never commit the real value).
+EnvironmentFile=/etc/pokesleep-api.env
+StateDirectory=pokesleep-api
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pokesleep-api
+
+[Install]
+WantedBy=multi-user.target

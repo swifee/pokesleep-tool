@@ -1,10 +1,9 @@
-import type { User } from "firebase/auth";
 import React from "react";
 import {
-	signInWithGoogle,
-	signOutUser,
-	subscribeAuthUser,
-} from "../../util/Firebase/Auth";
+	getSyncUserId,
+	type SyncUserId,
+	setSyncUserId,
+} from "../../util/ServerSync";
 
 /**
  * Custom React hook to get the width of a DOM element.
@@ -104,21 +103,15 @@ export function useElementWidth(
 }
 
 /**
- * Custom React hook to get the signed-in Firebase user.
+ * Custom React hook for the selected sync user.
  *
- * @returns An object containing:
- * - `user`: The signed-in user, null when signed out, or undefined while
- *   the sign-in state is not yet known.
- * - `signIn`: Signs in with Google. Resolves to false if cancelled.
- * - `signOut`: Signs out the current user.
+ * There is no authentication: the two family users switch by selection
+ * only (see `util/ServerSync`). Switching reloads the page.
  */
-export function useAuthUser(): {
-	user: User | null | undefined;
-	signIn: () => Promise<boolean>;
-	signOut: () => Promise<void>;
+export function useSyncUser(): {
+	userId: SyncUserId;
+	setUserId: (userId: SyncUserId) => void;
 } {
-	const [user, setUser] = React.useState<User | null | undefined>(undefined);
-	React.useEffect(() => subscribeAuthUser(setUser), []);
-
-	return { user, signIn: signInWithGoogle, signOut: signOutUser };
+	const [userId] = React.useState<SyncUserId>(() => getSyncUserId());
+	return { userId, setUserId: setSyncUserId };
 }

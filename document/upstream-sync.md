@@ -82,6 +82,10 @@ These are the seams where the fork edits upstream-owned files. Keep both sides.
 | `CLAUDE.md`, `.claude/settings.json` | Deleted in the fork on purpose. Keep them deleted. |
 | `package.json` | The `deploy` script and the explicit `typescript` devDependency. |
 | `CONTRIBUTING.md` | The fork's "Branch Workflow" section. |
+| `src/util/Firebase/*` | Deleted in the fork on purpose (self-hosted sync server in `server/` replaces it). Keep deleted; `BoxApi`/`BoxRepository` live on as `src/util/Box/RemoteBoxApi.ts` / `RemoteBoxRepository.ts`. |
+| `src/ui/IvCalc/useBoxSync.ts`, `src/ui/common/Hook.ts`, `src/ui/IvCalc/Box/CloudBoxStatus.tsx`, `src/ui/ToolBar.tsx` | User selection (`useSyncUser`) instead of Firebase auth; box sync goes to the self-hosted server (`src/util/ServerSync.ts`). |
+| `src/index.tsx` | `syncBoxMirror()` / `syncTimelineKv()` before rendering. |
+| `package.json` | No `firebase` dependency (removed with the Firebase sync). |
 
 Whole-file diffs on Markdown usually mean line endings, not content:
 `.gitattributes` pins `* text=auto eol=lf` in this fork.

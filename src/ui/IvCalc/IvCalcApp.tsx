@@ -3,7 +3,7 @@ import { styled } from "@mui/system";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type PokemonIv from "../../util/PokemonIv";
-import { useAuthUser } from "../common/Hook";
+import { useSyncUser } from "../common/Hook";
 import BoxDeleteAllDialog from "./Box/BoxDeleteAllDialog";
 import BoxExportDialog from "./Box/BoxExportDialog";
 import BoxImportDialog from "./Box/BoxImportDialog";
@@ -34,12 +34,12 @@ const ResearchCalcApp = React.memo(() => {
 	const [state, dispatch] = React.useReducer(ivStateReducer, initialIvState);
 	const { t } = useTranslation();
 	const width = useDomWidth();
-	const { user } = useAuthUser();
+	const { userId } = useSyncUser();
 	const saveStatus = useBoxSync(
 		state.box,
 		state.boxStatus,
 		state.boxReloadCount,
-		user,
+		userId,
 		dispatch,
 	);
 

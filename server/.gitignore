@@ -1,0 +1,8 @@
+# SQLite database files (created at runtime)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# local environment (may contain AGENT_TOKEN)
+.env

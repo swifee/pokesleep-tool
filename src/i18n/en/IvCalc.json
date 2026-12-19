@@ -112,7 +112,7 @@
 	"export message2 sync": "$t(export message2) (You can sync automatically across devices by logging in from the menu at the top right.)",
 	"export message2": "To transfer the Pokémon in the box to another environment, please import the following data into the target environment.",
 	"box sync notice": "Log in with your Google account to sync the Pokémon in your box across devices.",
-	"box synced notice": "The Pokémon in your box are saved to the cloud. Log in on your other devices to access the same box.",
+	"box synced notice": "The Pokémon in your box are saved on the sync server. Enable server sync on your other devices to access the same box.",
 	"box data": "Box Information",
 	"copy to clipboard": "Copy to clipboard",
 	"copied to clipboard": "Copied to clipboard.",
@@ -345,5 +345,10 @@
 	"skill count": "Skill count",
 	"total": "Total",
 	"sometimes": "Sometimes",
-	"select subskill at level xxx": "Select sub skill at <level/>"
+	"select subskill at level xxx": "Select sub skill at <level/>",
+	"enable server sync": "Enable server sync",
+	"disable server sync": "Disable server sync",
+	"server sync enable notice": "Enable server sync on this device? Choose a user. If the server has no data for that user yet, this device's box and settings become the server data.",
+	"server sync overwrite confirm": "The server already has data for this user. Enabling sync will overwrite this device's local box and settings with the server data. Continue?",
+	"server sync unavailable": "Could not reach the sync server. Sync was not enabled."
 }

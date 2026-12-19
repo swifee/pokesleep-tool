@@ -111,7 +111,7 @@
 	"export message2 sync": "$t(export message2) (右上のメニューから$t(login)すると、端末間で自動的に同期できます)",
 	"export message2": "別の環境にボックス内のポケモンを移すには、次のデータを移行先の環境でインポートしてください。",
 	"box sync notice": "Google アカウントで$t(login)すると、ボックス内のポケモンを端末間で同期できます。",
-	"box synced notice": "ボックス内のポケモンはクラウドに保存されています。他の端末でも$t(login)すると、同じボックスを参照できます。",
+	"box synced notice": "ボックス内のポケモンは同期サーバーに保存されています。他の端末でもサーバー同期を有効化すると、同じボックスを参照できます。",
 	"box data": "ボックス情報",
 	"copy to clipboard": "クリップボードにコピー",
 	"copied to clipboard": "クリップボードにコピーしました。",
@@ -343,5 +343,10 @@
 	"skill count": "スキル回数",
 	"total": "合計",
 	"sometimes": "ときどき",
-	"select subskill at level xxx": "<level/> のサブスキルを選択してください"
+	"select subskill at level xxx": "<level/> のサブスキルを選択してください",
+	"enable server sync": "サーバー同期を有効化",
+	"disable server sync": "サーバー同期を無効化",
+	"server sync enable notice": "この端末でサーバー同期を有効化しますか？ユーザーを選んでください。サーバーにそのユーザーのデータがまだない場合、この端末のボックスと設定がサーバーデータになります。",
+	"server sync overwrite confirm": "サーバーにはこのユーザーのデータが既にあります。有効化すると、この端末のローカルのボックスと設定はサーバーデータで上書きされます。続けますか？",
+	"server sync unavailable": "同期サーバーに接続できませんでした。有効化していません。"
 }
