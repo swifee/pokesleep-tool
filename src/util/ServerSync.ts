@@ -19,6 +19,12 @@ const USER_STORAGE_KEY = "PstSyncUser";
 export const SYNC_USER_IDS = [1, 2] as const;
 export type SyncUserId = (typeof SYNC_USER_IDS)[number];
 
+/** Display names of the two family users (seeded as A / M on the server). */
+export const SYNC_USER_NAMES: Record<SyncUserId, string> = {
+	1: "A",
+	2: "M",
+};
+
 /** Currently selected sync user (defaults to user 1). */
 export function getSyncUserId(): SyncUserId {
 	try {

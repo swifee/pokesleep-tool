@@ -62,8 +62,8 @@ test("users are seeded and can be renamed", async () => {
 	const list = await request(base, "GET", "/api/users");
 	assert.equal(list.status, 200);
 	assert.deepEqual(list.json.users, [
-		{ id: 1, name: "ユーザー1" },
-		{ id: 2, name: "ユーザー2" },
+		{ id: 1, name: "A" },
+		{ id: 2, name: "M" },
 	]);
 
 	const renamed = await request(base, "PUT", "/api/users/1", {

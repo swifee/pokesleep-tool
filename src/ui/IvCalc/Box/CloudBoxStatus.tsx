@@ -5,7 +5,7 @@ import { Button, IconButton } from "@mui/material";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { SaveStatus } from "../../../util/Box/SaveTracker";
-import { SYNC_USER_IDS } from "../../../util/ServerSync";
+import { SYNC_USER_IDS, SYNC_USER_NAMES } from "../../../util/ServerSync";
 import { useSyncUser } from "../../common/Hook";
 import ConfirmDialog from "../../Dialog/ConfirmDialog";
 
@@ -54,7 +54,7 @@ const CloudBoxStatus = React.memo(
 											}
 										}}
 									>
-										{`ユーザー${id}`}
+										{SYNC_USER_NAMES[id]}
 									</Button>
 								))}
 							</p>

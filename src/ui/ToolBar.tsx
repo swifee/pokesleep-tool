@@ -17,7 +17,7 @@ import { styled } from "@mui/system";
 import type React from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SYNC_USER_IDS } from "../util/ServerSync";
+import { SYNC_USER_IDS, SYNC_USER_NAMES } from "../util/ServerSync";
 import type AppConfig from "./AppConfig";
 import type { AppType } from "./AppConfig";
 import { useSyncUser } from "./common/Hook";
@@ -187,7 +187,7 @@ export default function ToolBar({
 						<ListItemIcon>
 							{id === userId ? <CheckIcon /> : <Icon />}
 						</ListItemIcon>
-						{`ユーザー${id}`}
+						{SYNC_USER_NAMES[id]}
 					</MenuItem>
 				))}
 			</Menu>

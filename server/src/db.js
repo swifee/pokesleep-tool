@@ -55,9 +55,7 @@ export function openDatabase(dbPath) {
 	db.exec(SCHEMA);
 	// Seed the two family users; INSERT OR IGNORE keeps renamed names intact
 	// across restarts.
-	db.exec(
-		"INSERT OR IGNORE INTO users (id, name) VALUES (1, 'ユーザー1'), (2, 'ユーザー2')",
-	);
+	db.exec("INSERT OR IGNORE INTO users (id, name) VALUES (1, 'A'), (2, 'M')");
 	db.exec(
 		"INSERT OR IGNORE INTO box_state (user_id, initialized, version) VALUES (1, 0, 0), (2, 0, 0)",
 	);

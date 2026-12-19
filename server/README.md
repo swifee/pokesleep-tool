@@ -8,8 +8,10 @@ pokesleep-tool のセルフホスト用ストレージサーバー。ボック�
 - 依存パッケージなし（Node.js 標準ライブラリのみ: `node:http` + `node:sqlite`）
 - Node.js 22.5 以上が必要（`node:sqlite` のため。24 LTS 推奨。
   22.x / 23.x では ExperimentalWarning が出ることがある）
-- ユーザーは2人固定（id=1, 2）。人間用 API に認証はなく、tailnet 内からの
+- ユーザーは2人固定（id=1「A」、id=2「M」）。人間用 API に認証はなく、tailnet 内からの
   アクセスを前提とする。**公開インターネットに晒さないこと。**
+  名前は新規 DB 作成時にシードされる（`INSERT OR IGNORE`）。既存 DB の名前は
+  再起動では変わらないので、変更したい場合は DB の `users.name` を直接更新する。
 
 ## 起動
 
