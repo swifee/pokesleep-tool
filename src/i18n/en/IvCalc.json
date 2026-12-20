@@ -346,6 +346,8 @@
 	"total": "Total",
 	"sometimes": "Sometimes",
 	"select subskill at level xxx": "Select sub skill at <level/>",
+	"server sync": "Server sync",
+	"server sync current user": "Current user: {{user}}",
 	"enable server sync": "Enable server sync",
 	"disable server sync": "Disable server sync",
 	"server sync enable notice": "Enable server sync on this device? Choose a user. If the server has no data for that user yet, this device's box and settings become the server data.",

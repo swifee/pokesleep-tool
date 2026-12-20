@@ -344,6 +344,8 @@
 	"total": "合計",
 	"sometimes": "ときどき",
 	"select subskill at level xxx": "<level/> のサブスキルを選択してください",
+	"server sync": "サーバー同期",
+	"server sync current user": "現在のユーザー：{{user}}",
 	"enable server sync": "サーバー同期を有効化",
 	"disable server sync": "サーバー同期を無効化",
 	"server sync enable notice": "この端末でサーバー同期を有効化しますか？ユーザーを選んでください。サーバーにそのユーザーのデータがまだない場合、この端末のボックスと設定がサーバーデータになります。",
