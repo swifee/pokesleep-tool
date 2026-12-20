@@ -47,11 +47,12 @@ import {
 } from "../utils/QuickSimTimelineBuilder";
 import { buildSpecialPokemonExclusionMap } from "../utils/SpecialPokemonUtils";
 import {
-	calculateGrandTotalEPWithCooking,
+	calculateSimulationMetricsWithCooking,
 	type HelpingSimulationSnapshot,
 	runHelpingSimulation,
 	runSimulation,
 	type SimulationInput,
+	type SimulationMetricsWithCooking,
 } from "./TimelineSimulator";
 
 export interface QuickSimEvaluatorContext {
@@ -231,8 +232,8 @@ export class QuickSimEvaluator
 		prepared: PreparedCandidate,
 		seed: number,
 		disableCooking: boolean,
-	): number {
-		return runSimulation(
+	): SimulationMetricsWithCooking {
+		const result = runSimulation(
 			this.buildSimulationInput(
 				prepared,
 				seed,
@@ -240,7 +241,15 @@ export class QuickSimEvaluator
 					? this.cookingDisabledSettings
 					: this.context.cookingSettings,
 			),
-		).teamSummary.grandTotalEP;
+		);
+		return {
+			grandTotalEP: result.teamSummary.grandTotalEP,
+			totalDreamShards:
+				result.teamSummary.researchReward?.totalDreamShards ??
+				result.teamSummary.totalDreamShardCount,
+			totalResearchExp:
+				result.teamSummary.researchReward?.totalResearchExp ?? 0,
+		};
 	}
 
 	/** 起用率とシードごとのおてつだい結果（料理なし）。キャッシュして配分間で共有する */
@@ -280,6 +289,8 @@ export class QuickSimEvaluator
 			return {
 				percents: [...percents],
 				epBySeed: [],
+				dreamShardsBySeed: [],
+				researchExpBySeed: [],
 				excluded: true,
 				usesSleepSwaps: false,
 				unmetPokemonIds: [],
@@ -287,13 +298,26 @@ export class QuickSimEvaluator
 			};
 		}
 		const excluded = options.excludeSleepSwaps && prepared.usesSleepSwaps;
+		const epBySeed: number[] = [];
+		const dreamShardsBySeed: number[] = [];
+		const researchExpBySeed: number[] = [];
+		if (!excluded) {
+			for (const seed of seeds) {
+				const metrics = this.runTrial(
+					prepared,
+					seed,
+					options.disableCooking === true,
+				);
+				epBySeed.push(metrics.grandTotalEP);
+				dreamShardsBySeed.push(metrics.totalDreamShards);
+				researchExpBySeed.push(metrics.totalResearchExp);
+			}
+		}
 		return {
 			percents: [...percents],
-			epBySeed: excluded
-				? []
-				: seeds.map((seed) =>
-						this.runTrial(prepared, seed, options.disableCooking === true),
-					),
+			epBySeed,
+			dreamShardsBySeed,
+			researchExpBySeed,
 			excluded,
 			usesSleepSwaps: prepared.usesSleepSwaps,
 			unmetPokemonIds: [...prepared.unmetPokemonIds],
@@ -358,6 +382,8 @@ export class QuickSimEvaluator
 			results: stocks.map((stock) => ({
 				stock: [...stock],
 				epBySeed: [],
+				dreamShardsBySeed: [],
+				researchExpBySeed: [],
 				excluded,
 			})),
 			cookingSettingsByStock: excluded
@@ -366,7 +392,7 @@ export class QuickSimEvaluator
 		};
 	}
 
-	/** 1 シードのおてつだい結果を全配分で共有し、料理だけを再計算して EP を追加する */
+	/** 1 シードのおてつだい結果を全配分で共有し、料理だけを再計算して各指標を追加する */
 	private evaluateIngredientSeed(
 		prepared: PreparedCandidate,
 		seed: number,
@@ -375,9 +401,13 @@ export class QuickSimEvaluator
 	): void {
 		const snapshot = this.getHelpingSnapshot(prepared, seed);
 		cookingSettingsByStock.forEach((cookingSettings, stockIndex) => {
-			results[stockIndex].epBySeed.push(
-				calculateGrandTotalEPWithCooking(snapshot, cookingSettings),
+			const metrics = calculateSimulationMetricsWithCooking(
+				snapshot,
+				cookingSettings,
 			);
+			results[stockIndex].epBySeed.push(metrics.grandTotalEP);
+			results[stockIndex].dreamShardsBySeed?.push(metrics.totalDreamShards);
+			results[stockIndex].researchExpBySeed?.push(metrics.totalResearchExp);
 		});
 	}
 

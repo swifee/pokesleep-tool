@@ -400,15 +400,52 @@ export class QuickSimOptimizerWorkerPool implements QuickSimCombinedEvaluator {
 				const existing = results[candidateIndex];
 				if (!existing) {
 					const epBySeed: number[] = [];
+					const dreamShardsBySeed: number[] | undefined =
+						evaluation.dreamShardsBySeed !== undefined ? [] : undefined;
+					const researchExpBySeed: number[] | undefined =
+						evaluation.researchExpBySeed !== undefined ? [] : undefined;
 					evaluation.epBySeed.forEach((ep, offset) => {
 						epBySeed[task.seedOffset + offset] = ep;
 					});
-					results[candidateIndex] = { ...evaluation, epBySeed };
+					evaluation.dreamShardsBySeed?.forEach((value, offset) => {
+						if (dreamShardsBySeed) {
+							dreamShardsBySeed[task.seedOffset + offset] = value;
+						}
+					});
+					evaluation.researchExpBySeed?.forEach((value, offset) => {
+						if (researchExpBySeed) {
+							researchExpBySeed[task.seedOffset + offset] = value;
+						}
+					});
+					results[candidateIndex] = {
+						...evaluation,
+						epBySeed,
+						...(dreamShardsBySeed !== undefined ? { dreamShardsBySeed } : {}),
+						...(researchExpBySeed !== undefined ? { researchExpBySeed } : {}),
+					};
 					return;
 				}
 				evaluation.epBySeed.forEach((ep, offset) => {
 					existing.epBySeed[task.seedOffset + offset] = ep;
 				});
+				if (evaluation.dreamShardsBySeed !== undefined) {
+					if (!existing.dreamShardsBySeed) {
+						existing.dreamShardsBySeed = [];
+					}
+					const targetDreamShards = existing.dreamShardsBySeed;
+					evaluation.dreamShardsBySeed.forEach((value, offset) => {
+						targetDreamShards[task.seedOffset + offset] = value;
+					});
+				}
+				if (evaluation.researchExpBySeed !== undefined) {
+					if (!existing.researchExpBySeed) {
+						existing.researchExpBySeed = [];
+					}
+					const targetResearchExp = existing.researchExpBySeed;
+					evaluation.researchExpBySeed.forEach((value, offset) => {
+						targetResearchExp[task.seedOffset + offset] = value;
+					});
+				}
 			});
 		};
 		await this.dispatchTasks(
@@ -439,7 +476,18 @@ export class QuickSimOptimizerWorkerPool implements QuickSimCombinedEvaluator {
 				throw new Error(`Candidate ${index} was not evaluated`);
 			}
 			// 除外された候補は試行を持たない
-			return result.excluded ? { ...result, epBySeed: [] } : result;
+			return result.excluded
+				? {
+						...result,
+						epBySeed: [],
+						...(result.dreamShardsBySeed !== undefined
+							? { dreamShardsBySeed: [] }
+							: {}),
+						...(result.researchExpBySeed !== undefined
+							? { researchExpBySeed: [] }
+							: {}),
+					}
+				: result;
 		});
 	}
 
@@ -475,6 +523,24 @@ export class QuickSimOptimizerWorkerPool implements QuickSimCombinedEvaluator {
 				evaluation.epBySeed.forEach((ep, offset) => {
 					target.epBySeed[task.seedOffset + offset] = ep;
 				});
+				if (evaluation.dreamShardsBySeed !== undefined) {
+					if (!target.dreamShardsBySeed) {
+						target.dreamShardsBySeed = [];
+					}
+					const targetDreamShards = target.dreamShardsBySeed;
+					evaluation.dreamShardsBySeed.forEach((value, offset) => {
+						targetDreamShards[task.seedOffset + offset] = value;
+					});
+				}
+				if (evaluation.researchExpBySeed !== undefined) {
+					if (!target.researchExpBySeed) {
+						target.researchExpBySeed = [];
+					}
+					const targetResearchExp = target.researchExpBySeed;
+					evaluation.researchExpBySeed.forEach((value, offset) => {
+						targetResearchExp[task.seedOffset + offset] = value;
+					});
+				}
 			});
 		};
 		await this.dispatchTasks(
@@ -502,7 +568,18 @@ export class QuickSimOptimizerWorkerPool implements QuickSimCombinedEvaluator {
 			},
 		);
 		return results.map((result) =>
-			result.excluded ? { ...result, epBySeed: [] } : result,
+			result.excluded
+				? {
+						...result,
+						epBySeed: [],
+						...(result.dreamShardsBySeed !== undefined
+							? { dreamShardsBySeed: [] }
+							: {}),
+						...(result.researchExpBySeed !== undefined
+							? { researchExpBySeed: [] }
+							: {}),
+					}
+				: result,
 		);
 	}
 

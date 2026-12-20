@@ -584,4 +584,43 @@ describe("TeamSummaryRow", () => {
 		fireEvent.click(screen.getByTestId("leftover-extra-usage-toggle-details"));
 		expect(onChange).toHaveBeenCalledWith(true);
 	});
+
+	it("renders research reward totals and breakdown when researchReward is present", () => {
+		render(
+			<TeamSummaryRow
+				teamSummary={{
+					...TEAM_SUMMARY,
+					totalDreamShardCount: 3000,
+					researchReward: {
+						researchDreamShards: 12000,
+						rankUpDreamShards: 4000,
+						skillDreamShards: 3000,
+						convertedExpDreamShards: 5000,
+						totalDreamShards: 24000,
+						totalResearchExp: 5000,
+						finalSnorlaxEP: 1_000_000,
+						finalRankIndex: 20,
+						dailyRewards: [],
+					},
+				}}
+				layoutMode="details"
+				simulationDays={7}
+				valueMode="periodTotal"
+			/>,
+		);
+
+		expect(screen.getByTestId("team-summary-research-reward")).not.toBeNull();
+		expect(
+			screen.getByTestId("team-summary-research-total-shards").textContent,
+		).toContain("24,000");
+		expect(
+			screen.getByTestId("team-summary-research-total-exp").textContent,
+		).toContain("5,000");
+		const breakdown =
+			screen.getByTestId("team-summary-research-breakdown").textContent ?? "";
+		expect(breakdown).toContain("12,000");
+		expect(breakdown).toContain("4,000");
+		expect(breakdown).toContain("3,000");
+		expect(breakdown).toContain("5,000");
+	});
 });

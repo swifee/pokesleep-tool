@@ -13,6 +13,7 @@
 
 import type { CookingSimulationSettings } from "../types/CookingTypes";
 import {
+	DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
 	QUICK_SIM_INGREDIENT_LOCAL_SEARCH_STARTS,
 	QUICK_SIM_INGREDIENT_NEIGHBOR_CONFIRM_TRIALS,
 	QUICK_SIM_INGREDIENT_NEIGHBOR_KEEP_RATIO,
@@ -26,6 +27,7 @@ import {
 	QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
 	type QuickSimIngredientEvaluator,
 	type QuickSimIngredientSearchSettings,
+	type QuickSimOptimizerObjective,
 	type QuickSimOptimizerPercents,
 	type QuickSimOptimizerPhase,
 } from "../types/QuickSimOptimizerTypes";
@@ -40,6 +42,7 @@ import {
 } from "./QuickSimIngredientCandidates";
 import { unitsKey } from "./QuickSimOptimizerCandidates";
 import {
+	getObjectiveValues,
 	keepCount,
 	meanOfFirst,
 	type PercentRange,
@@ -61,6 +64,8 @@ export interface QuickSimIngredientSearchInput {
 	excludeSleepSwaps: boolean;
 	/** この探索に割り当てる進捗の範囲 */
 	percentRange: PercentRange;
+	/** 最大化する指標（既定は EP） */
+	objective?: QuickSimOptimizerObjective;
 }
 
 /** 配分ごとの評価の蓄積 */
@@ -109,6 +114,10 @@ class IngredientSearchSession {
 
 	get controller(): SearchController {
 		return this.input.controller;
+	}
+
+	get objective(): QuickSimOptimizerObjective {
+		return this.input.objective ?? DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE;
 	}
 
 	getRecord(units: QuickSimIngredientUnits): IngredientRecord {
@@ -194,6 +203,18 @@ class IngredientSearchSession {
 					throw new Error("Evaluation seeds do not continue the stored trials");
 				}
 				record.epBySeed.push(...evaluation.epBySeed);
+				if (evaluation.dreamShardsBySeed !== undefined) {
+					if (!record.dreamShardsBySeed) {
+						record.dreamShardsBySeed = [];
+					}
+					record.dreamShardsBySeed.push(...evaluation.dreamShardsBySeed);
+				}
+				if (evaluation.researchExpBySeed !== undefined) {
+					if (!record.researchExpBySeed) {
+						record.researchExpBySeed = [];
+					}
+					record.researchExpBySeed.push(...evaluation.researchExpBySeed);
+				}
 			});
 			completedBefore += group.length;
 			this.controller.reportProgress(
@@ -232,7 +253,7 @@ async function raceStartPoints(
 		if (pool.length === 0) {
 			throw new Error("Current usage cannot be scheduled");
 		}
-		pool = sortByMeanDesc(pool, stages[stage]);
+		pool = sortByMeanDesc(pool, stages[stage], session.objective);
 		const keep =
 			stage < stages.length - 1
 				? keepCount(
@@ -249,7 +270,11 @@ async function raceStartPoints(
 		"ingredientStart",
 		ranges[stages.length],
 	);
-	return sortByMeanDesc(pool, QUICK_SIM_OPTIMIZER_SEARCH_TRIALS);
+	return sortByMeanDesc(
+		pool,
+		QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
+		session.objective,
+	);
 }
 
 /** 2. 局所探索。近傍を段階的に絞り、確認試行で改善が確かなものだけ採用する */
@@ -279,7 +304,11 @@ async function runLocalSearch(
 			"ingredientSearch",
 			partialRange(range, 0, 0.5),
 		);
-		const shortlisted = sortByMeanDesc(screened, neighborTrials).slice(
+		const shortlisted = sortByMeanDesc(
+			screened,
+			neighborTrials,
+			session.objective,
+		).slice(
 			0,
 			keepCount(
 				screened.length,
@@ -293,13 +322,20 @@ async function runLocalSearch(
 			"ingredientSearch",
 			partialRange(range, 0.5, 0.8),
 		);
-		const currentConfirmMean = meanOfFirst(current.epBySeed, confirmTrials);
+		const currentConfirmMean = meanOfFirst(
+			getObjectiveValues(current, session.objective),
+			confirmTrials,
+		);
 		const promising = sortByMeanDesc(
 			confirmed.filter(
 				(record) =>
-					meanOfFirst(record.epBySeed, confirmTrials) > currentConfirmMean,
+					meanOfFirst(
+						getObjectiveValues(record, session.objective),
+						confirmTrials,
+					) > currentConfirmMean,
 			),
 			confirmTrials,
+			session.objective,
 		).slice(0, QUICK_SIM_OPTIMIZER_CONFIRM_CANDIDATES);
 		if (promising.length === 0) {
 			break;
@@ -310,11 +346,14 @@ async function runLocalSearch(
 			"ingredientSearch",
 			partialRange(range, 0.8, 1),
 		);
-		const best = sortByMeanDesc(verified, searchTrials)[0];
+		const best = sortByMeanDesc(verified, searchTrials, session.objective)[0];
 		if (
 			!best ||
-			meanOfFirst(best.epBySeed, searchTrials) <=
-				meanOfFirst(current.epBySeed, searchTrials)
+			meanOfFirst(getObjectiveValues(best, session.objective), searchTrials) <=
+				meanOfFirst(
+					getObjectiveValues(current, session.objective),
+					searchTrials,
+				)
 		) {
 			break;
 		}
@@ -356,6 +395,7 @@ export async function runIngredientSearch(
 					record.epBySeed.length >= QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
 			),
 		QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
+		session.objective,
 	);
 	return { space, records };
 }

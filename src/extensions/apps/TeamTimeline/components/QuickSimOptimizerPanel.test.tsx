@@ -744,4 +744,86 @@ describe("QuickSimOptimizerPanel", () => {
 			screen.queryByTestId("quick-sim-optimizer-stale-notice"),
 		).not.toBeNull();
 	});
+
+	it("目的を「ゆめのかけら重視」に切り替えて最適化を実行し、かけら列を表示する", async () => {
+		const baseResult = createResult(6, "usage");
+		runOptimizationMock.mockResolvedValue({
+			...baseResult,
+			objective: "dreamShards",
+			current: baseResult.current
+				? {
+						...baseResult.current,
+						meanDreamShards: 50000,
+						meanResearchExp: 20000,
+					}
+				: null,
+			entries: baseResult.entries.map((entry, idx) => ({
+				...entry,
+				meanDreamShards: 60000 - idx * 5000,
+				meanResearchExp: 25000 - idx * 2000,
+			})),
+		});
+
+		renderPanel(6);
+		const objectiveSelect = screen
+			.getByTestId("quick-sim-optimizer-objective")
+			.querySelector('[role="combobox"]');
+		expect(objectiveSelect).not.toBeNull();
+		if (objectiveSelect) {
+			fireEvent.mouseDown(objectiveSelect);
+		}
+		fireEvent.click(
+			screen.getByTestId("quick-sim-optimizer-objective-dreamShards"),
+		);
+
+		fireEvent.click(screen.getByTestId("quick-sim-optimizer-run"));
+		await waitFor(() => {
+			expect(
+				screen.queryByTestId("quick-sim-optimizer-row-1-dream-shards"),
+			).not.toBeNull();
+		});
+
+		expect(runOptimizationMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				objective: "dreamShards",
+			}),
+		);
+		expect(
+			screen.getByTestId("quick-sim-optimizer-row-1-dream-shards").textContent,
+		).toBe("60,000");
+		expect(
+			screen.getByTestId("quick-sim-optimizer-row-1-delta").textContent,
+		).toBe("+20.0%");
+		// localStorage に objective が永続化されていること
+		expect(
+			JSON.parse(localStorage.getItem(STORAGE_KEY_QUICK_SIM_OPTIMIZER) ?? "{}")
+				.objective,
+		).toBe("dreamShards");
+	});
+
+	it("localStorage に保存された最適化目的（objective）を初期表示時に復元する", async () => {
+		localStorage.setItem(
+			STORAGE_KEY_QUICK_SIM_OPTIMIZER,
+			JSON.stringify({
+				totalCount: 300,
+				maxCountByIngredient: {},
+				objective: "researchExp",
+			}),
+		);
+		runOptimizationMock.mockResolvedValue({
+			...createResult(6, "usage"),
+			objective: "researchExp",
+		});
+
+		renderPanel(6);
+		fireEvent.click(screen.getByTestId("quick-sim-optimizer-run"));
+		await waitFor(() => {
+			expect(runOptimizationMock).toHaveBeenCalledTimes(1);
+		});
+		expect(runOptimizationMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				objective: "researchExp",
+			}),
+		);
+	});
 });

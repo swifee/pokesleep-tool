@@ -16,11 +16,11 @@ export const STORAGE_KEY_QUICK_SIM_PATTERNS =
  * - QuickSimV1: メンバー・起用率・起用方法
  * - QuickSimInitialIngredients: 自動シミュ用の初期食材
  * - CookingSettings: 料理カテゴリ、レシピレベル、鍋容量など
- * - Config: フィールド、期間、開始曜日など
+ * - Config: フィールド、期間、開始曜日、リサーチ報酬設定など
  * - BonusSettings: イベント、好みのきのみ、フィールドボーナスなど
  * - Slots: 時間帯（就寝・起床・食事）
  * - TrialCount / SeedMode: 試行回数とシード
- * - QuickSimOptimizerV1: 最適化の探索設定
+ * - QuickSimOptimizerV1: 最適化の探索設定（初期食材上限・最適化目的）
  * - PstStrenghParam: キャンチケ等の個体値計算機側パラメータ
  */
 export const QUICK_SIM_PATTERN_SETTING_KEYS: readonly string[] = [

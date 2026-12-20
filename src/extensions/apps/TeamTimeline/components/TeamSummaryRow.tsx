@@ -175,6 +175,25 @@ const TeamSummaryRow = React.memo(
 		const totalHugeMagoBerryCount = convertByMode(
 			teamSummary.totalHugeMagoBerryCount ?? 0,
 		);
+		const researchReward = teamSummary.researchReward;
+		const researchTotalDreamShards = researchReward
+			? convertByMode(researchReward.totalDreamShards)
+			: 0;
+		const researchTotalExp = researchReward
+			? convertByMode(researchReward.totalResearchExp)
+			: 0;
+		const researchOnlyDreamShards = researchReward
+			? convertByMode(researchReward.researchDreamShards)
+			: 0;
+		const researchRankUpDreamShards = researchReward
+			? convertByMode(researchReward.rankUpDreamShards)
+			: 0;
+		const researchSkillDreamShards = researchReward
+			? convertByMode(researchReward.skillDreamShards)
+			: 0;
+		const researchConvertedExpShards = researchReward
+			? convertByMode(researchReward.convertedExpDreamShards)
+			: 0;
 		const hasOtherMeta =
 			totalHugeMagoBerryCount > 0 ||
 			totalPresentCandyCount > 0 ||
@@ -281,6 +300,55 @@ const TeamSummaryRow = React.memo(
 							total <EpValue value={formatSummaryEp(grandTotalEP)} />
 						</TotalLine>
 					</EPPanel>
+
+					{researchReward && (
+						<ResearchRewardPanel data-testid="team-summary-research-reward">
+							<ResearchRewardMainLine>
+								<ResearchRewardItem data-testid="team-summary-research-total-shards">
+									<TeamTimelineIcon name="dream" />
+									<span>
+										{t("TeamTimeline.dream shards total", "ゆめのかけら")}{" "}
+										<span className="value">
+											{formatSummaryInteger(researchTotalDreamShards)}
+										</span>
+									</span>
+								</ResearchRewardItem>
+								<ResearchRewardItem data-testid="team-summary-research-total-exp">
+									<span>
+										{t("TeamTimeline.research exp total", "リサーチEXP")}{" "}
+										<span className="value">
+											{formatSummaryInteger(researchTotalExp)}
+										</span>
+									</span>
+								</ResearchRewardItem>
+							</ResearchRewardMainLine>
+							<ResearchRewardBreakdownLine data-testid="team-summary-research-breakdown">
+								<span>
+									{t("TeamTimeline.research shards breakdown", "リサーチ")}:{" "}
+									{formatSummaryInteger(researchOnlyDreamShards)}
+								</span>
+								<span>
+									{t("TeamTimeline.rank up shards breakdown", "ランクアップ")}:{" "}
+									{formatSummaryInteger(researchRankUpDreamShards)}
+								</span>
+								{researchSkillDreamShards > 0 && (
+									<span>
+										{t("TeamTimeline.skill shards breakdown", "スキル")}:{" "}
+										{formatSummaryInteger(researchSkillDreamShards)}
+									</span>
+								)}
+								{researchConvertedExpShards > 0 && (
+									<span>
+										{t(
+											"TeamTimeline.exp converted shards breakdown",
+											"EXP変換",
+										)}
+										: {formatSummaryInteger(researchConvertedExpShards)}
+									</span>
+								)}
+							</ResearchRewardBreakdownLine>
+						</ResearchRewardPanel>
+					)}
 
 					<IngredientSection>
 						<MetaItem>
@@ -664,6 +732,50 @@ const TotalLine = styled("div")({
 	fontSize: "12px",
 	lineHeight: "15px",
 	fontWeight: 700,
+});
+
+const ResearchRewardPanel = styled("div")({
+	width: "100%",
+	boxSizing: "border-box",
+	borderRadius: "5px",
+	backgroundColor: "#f3f6ff",
+	padding: "4px 6px",
+	display: "flex",
+	flexDirection: "column",
+	gap: "2px",
+});
+
+const ResearchRewardMainLine = styled("div")({
+	display: "flex",
+	alignItems: "center",
+	flexWrap: "wrap",
+	gap: "10px",
+	fontSize: "12px",
+	lineHeight: "15px",
+	letterSpacing: "-0.48px",
+});
+
+const ResearchRewardItem = styled("span")({
+	display: "inline-flex",
+	alignItems: "center",
+	gap: "2px",
+	"& svg": {
+		width: "12px",
+		height: "12px",
+	},
+	"& .value": {
+		fontWeight: 700,
+	},
+});
+
+const ResearchRewardBreakdownLine = styled("div")({
+	display: "flex",
+	alignItems: "center",
+	flexWrap: "wrap",
+	gap: "6px",
+	fontSize: "10px",
+	lineHeight: "13px",
+	color: "#555",
 });
 
 const CookingSection = styled("div")({

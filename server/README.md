@@ -118,6 +118,27 @@ kv の `initialized` は「kv が1件でもある」とき `true`。
 記録される（`actor` は `agent` / `user`、`detail` は件数・id・キーなどの
 要約 JSON で、data 全文は含めない）。
 
+#### TeamTimeline 関連の主な KV キー（Muse 等のエージェント向け）
+
+`GET/PUT /api/agent/kv/:key` で読み書きできる TeamTimeline の主な設定キーと
+リサーチ報酬・最適化関連フィールドは以下のとおり。
+
+- `PstTeamTimelineConfig`:
+  - `simulationDays` / `startDayOfWeek` / `initialEnergy` / `seed` / `pityProc`
+  - `researchRewardSettings`:
+    - `isResearchRankMax` (`boolean`): リサーチランク上限（ON でリサーチEXPを 1:1 でゆめのかけらへ変換）
+    - `researchDreamShardMultiplier` (`number`): 睡眠リサーチゆめのかけら追加倍率（こううんのおこう等。ホリデー系イベントの 2倍とは乗算で合算）
+    - `skillDreamShardMultiplier` (`number`): メインスキル由来ゆめのかけら追加倍率（イベントの `dreamShard` 倍率とは乗算で合算）
+    - `researchExpMultiplier` (`number`): 睡眠リサーチEXP倍率
+    - `drowsyPowerMultiplier` (`number`): ねむけパワー倍率
+- `PstTeamTimelineBonusSettings`:
+  - `event`: `"holiday 2026"` などのイベント名。`holiday 2026` 指定時は睡眠リサーチのゆめのかけら ×2 およびゆめのかけらゲット系スキル ×2 が自動適用される。
+- `PstTeamTimelineQuickSimOptimizerV1`:
+  - `totalCount` / `maxCountByIngredient`: 初期食材最適化の上限設定
+  - `objective`: `"ep" | "dreamShards" | "researchExp"`（自動シミュ最適化の目的。既定値 `"ep"`）
+- `PstTeamTimelineQuickSimPatternsV1`:
+  - 名前付きパターンの一覧。各パターンの `entries` に上記キー一式がスナップショット保存される。
+
 ## デプロイ手順案（VPS + Caddy + systemd）
 
 既存の tailnet 内サイト（Caddy）に `/pokesleep-api/*` としてぶら下げる想定。

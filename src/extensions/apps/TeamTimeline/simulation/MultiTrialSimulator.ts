@@ -24,6 +24,10 @@ import type {
 	TimeSlot,
 } from "../types/TimeSlotTypes";
 import {
+	normalizeResearchFieldIndex,
+	resolveSnorlaxRankIndex,
+} from "../utils/ResearchRewardCalculator";
+import {
 	type PokemonNameResolver,
 	runSimulation,
 	type SimulationAnalysisOptions,
@@ -154,6 +158,15 @@ export type AggregationState = {
 		totalTastyChanceIncreasePercent: number;
 		totalDreamShardCount: number;
 		totalCookingEP: number;
+		researchRewardCount: number;
+		researchFieldIndex: number;
+		researchDreamShards: number;
+		rankUpDreamShards: number;
+		skillDreamShards: number;
+		convertedExpDreamShards: number;
+		totalDreamShards: number;
+		totalResearchExp: number;
+		finalSnorlaxEP: number;
 	};
 	cookingAcc: {
 		recipeAccs: Map<string, CookingRecipeAccumulator>;
@@ -184,6 +197,15 @@ export function createAggregationState(): AggregationState {
 			totalTastyChanceIncreasePercent: 0,
 			totalDreamShardCount: 0,
 			totalCookingEP: 0,
+			researchRewardCount: 0,
+			researchFieldIndex: 0,
+			researchDreamShards: 0,
+			rankUpDreamShards: 0,
+			skillDreamShards: 0,
+			convertedExpDreamShards: 0,
+			totalDreamShards: 0,
+			totalResearchExp: 0,
+			finalSnorlaxEP: 0,
 		},
 		cookingAcc: {
 			recipeAccs: new Map<string, CookingRecipeAccumulator>(),
@@ -299,6 +321,17 @@ function accumulateTeamSummary(
 		teamSummary.totalTastyChanceIncreasePercent;
 	state.teamAcc.totalDreamShardCount += teamSummary.totalDreamShardCount;
 	state.teamAcc.totalCookingEP += teamSummary.totalCookingEP ?? 0;
+	if (teamSummary.researchReward) {
+		const reward = teamSummary.researchReward;
+		state.teamAcc.researchRewardCount += 1;
+		state.teamAcc.researchDreamShards += reward.researchDreamShards;
+		state.teamAcc.rankUpDreamShards += reward.rankUpDreamShards;
+		state.teamAcc.skillDreamShards += reward.skillDreamShards;
+		state.teamAcc.convertedExpDreamShards += reward.convertedExpDreamShards;
+		state.teamAcc.totalDreamShards += reward.totalDreamShards;
+		state.teamAcc.totalResearchExp += reward.totalResearchExp;
+		state.teamAcc.finalSnorlaxEP += reward.finalSnorlaxEP;
+	}
 	accumulateIngredients(
 		state.teamAcc.ingredientSums,
 		teamSummary.totalIngredients,
@@ -465,6 +498,17 @@ export function mergeAggregationStates(
 		teamSource.totalTastyChanceIncreasePercent;
 	teamTarget.totalDreamShardCount += teamSource.totalDreamShardCount;
 	teamTarget.totalCookingEP += teamSource.totalCookingEP;
+	teamTarget.researchRewardCount += teamSource.researchRewardCount;
+	if (teamSource.researchFieldIndex > 0) {
+		teamTarget.researchFieldIndex = teamSource.researchFieldIndex;
+	}
+	teamTarget.researchDreamShards += teamSource.researchDreamShards;
+	teamTarget.rankUpDreamShards += teamSource.rankUpDreamShards;
+	teamTarget.skillDreamShards += teamSource.skillDreamShards;
+	teamTarget.convertedExpDreamShards += teamSource.convertedExpDreamShards;
+	teamTarget.totalDreamShards += teamSource.totalDreamShards;
+	teamTarget.totalResearchExp += teamSource.totalResearchExp;
+	teamTarget.finalSnorlaxEP += teamSource.finalSnorlaxEP;
 	mergeCountMaps(teamTarget.ingredientSums, teamSource.ingredientSums);
 
 	const cookingTarget = target.cookingAcc;
@@ -693,6 +737,43 @@ function finalizeAverages(
 			state.teamAcc.totalCookingEP > 0
 				? Math.round(state.teamAcc.totalCookingEP / n)
 				: undefined,
+		researchReward:
+			state.teamAcc.researchRewardCount > 0
+				? {
+						researchDreamShards: Math.round(
+							state.teamAcc.researchDreamShards /
+								state.teamAcc.researchRewardCount,
+						),
+						rankUpDreamShards: Math.round(
+							state.teamAcc.rankUpDreamShards /
+								state.teamAcc.researchRewardCount,
+						),
+						skillDreamShards: Math.round(
+							state.teamAcc.skillDreamShards /
+								state.teamAcc.researchRewardCount,
+						),
+						convertedExpDreamShards: Math.round(
+							state.teamAcc.convertedExpDreamShards /
+								state.teamAcc.researchRewardCount,
+						),
+						totalDreamShards: Math.round(
+							state.teamAcc.totalDreamShards /
+								state.teamAcc.researchRewardCount,
+						),
+						totalResearchExp: Math.round(
+							state.teamAcc.totalResearchExp /
+								state.teamAcc.researchRewardCount,
+						),
+						finalSnorlaxEP: Math.round(
+							state.teamAcc.finalSnorlaxEP / state.teamAcc.researchRewardCount,
+						),
+						finalRankIndex: resolveSnorlaxRankIndex(
+							state.teamAcc.researchFieldIndex,
+							state.teamAcc.finalSnorlaxEP / state.teamAcc.researchRewardCount,
+						),
+						dailyRewards: [],
+					}
+				: undefined,
 	};
 
 	const averageCookingSummary = finalizeAverageCookingSummary(state, n);
@@ -746,6 +827,9 @@ export function runTrialBatch(
 ): TrialBatchResult {
 	const trials: TrialSummary[] = [];
 	const state = createAggregationState();
+	state.teamAcc.researchFieldIndex = normalizeResearchFieldIndex(
+		input.bonusSettings.fieldIndex,
+	);
 	for (let index = 0; index < seeds.length; index++) {
 		if (index > 0 && hooks?.shouldStop?.()) {
 			break;

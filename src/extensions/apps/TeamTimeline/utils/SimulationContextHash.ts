@@ -1,4 +1,5 @@
 import type { CookingSimulationSettings } from "../types/CookingTypes";
+import type { ResearchRewardSettings } from "../types/ResearchRewardTypes";
 import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes";
 import type { TimeSlot, Weekday } from "../types/TimeSlotTypes";
 
@@ -12,6 +13,8 @@ interface SimulationContextHashInput {
 	/** 集計期間の開始曜日 */
 	startDayOfWeek: Weekday;
 	timeSlots: TimeSlot[];
+	/** リサーチ報酬設定（指定時のみハッシュへ含める） */
+	researchRewardSettings?: ResearchRewardSettings;
 }
 
 type StableValue =
@@ -73,6 +76,9 @@ export function buildSimulationContextHash(
 			pityProc: input.pityProc,
 			startDayOfWeek: input.startDayOfWeek,
 			timeSlots: input.timeSlots,
+			...(input.researchRewardSettings !== undefined
+				? { researchRewardSettings: input.researchRewardSettings }
+				: {}),
 		}),
 	);
 }

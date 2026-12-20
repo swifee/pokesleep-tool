@@ -30,6 +30,7 @@ import DailySummaryRow from "./components/DailySummaryRow";
 import InitialIngredientsPanel from "./components/InitialIngredientsPanel";
 import NoCollectSupplementBar from "./components/NoCollectSupplementBar";
 import QuickSimTab from "./components/QuickSimTab";
+import ResearchRewardSettingsPanel from "./components/ResearchRewardSettingsPanel";
 import type { ResimulationDeltaSummary } from "./components/ResimulationNoticeBar";
 import ResimulationNoticeBar from "./components/ResimulationNoticeBar";
 import SimulationControls from "./components/SimulationControls";
@@ -96,6 +97,7 @@ import {
 	withInitialIngredientsSettings,
 } from "./types/CookingTypes";
 import type { TrialSummary } from "./types/MultiTrialTypes";
+import type { ResearchRewardSettings } from "./types/ResearchRewardTypes";
 import type {
 	TeamSetSimulationSnapshot,
 	TeamSetState,
@@ -616,6 +618,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 				pityProc: state.simulationConfig.pityProc,
 				startDayOfWeek: state.simulationConfig.startDayOfWeek,
 				timeSlots: state.timeSlots,
+				researchRewardSettings: state.simulationConfig.researchRewardSettings,
 			}),
 		[
 			state.bonusSettings,
@@ -624,6 +627,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 			state.simulationConfig.simulationDays,
 			state.simulationConfig.pityProc,
 			state.simulationConfig.startDayOfWeek,
+			state.simulationConfig.researchRewardSettings,
 			state.timeSlots,
 		],
 	);
@@ -1390,6 +1394,15 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 			dispatch({
 				type: "updateSimulationConfig",
 				config: { pityProc: checked },
+			});
+		},
+		[],
+	);
+	const handleResearchRewardSettingsChange = useCallback(
+		(researchRewardSettings: ResearchRewardSettings) => {
+			dispatch({
+				type: "updateSimulationConfig",
+				config: { researchRewardSettings },
 			});
 		},
 		[],
@@ -3653,6 +3666,11 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 						onSyncChange={handleSyncWithIvParameterChange}
 						onSettingsChange={handleBonusSettingsChange}
 						cookingSimEnabled={state.cookingSettings.enabled}
+					/>
+					<ResearchRewardSettingsPanel
+						settings={state.simulationConfig.researchRewardSettings}
+						bonusSettings={state.bonusSettings}
+						onChange={handleResearchRewardSettingsChange}
 					/>
 					{/* 就寝時げんき設定 */}
 					<Box sx={{ mb: 3, p: 2 }}>

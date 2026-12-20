@@ -27,8 +27,10 @@ import {
 } from "../simulation/QuickSimOptimizerWorkerPool";
 import type { CookingSimulationSettings } from "../types/CookingTypes";
 import {
+	DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
 	DEFAULT_QUICK_SIM_OPTIMIZER_TARGET,
 	isQuickSimOptimizerMemberCountSupported,
+	isQuickSimOptimizerObjective,
 	isQuickSimOptimizerTarget,
 	optimizerTargetIncludesIngredients,
 	optimizerTargetIncludesUsage,
@@ -37,12 +39,14 @@ import {
 	QUICK_SIM_OPTIMIZER_JOINT_USAGE_CANDIDATES,
 	QUICK_SIM_OPTIMIZER_MAX_MEMBERS,
 	QUICK_SIM_OPTIMIZER_MIN_MEMBERS,
+	QUICK_SIM_OPTIMIZER_OBJECTIVES,
 	QUICK_SIM_OPTIMIZER_RESULT_COUNT,
 	QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
 	QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 	QUICK_SIM_OPTIMIZER_TARGETS,
 	type QuickSimIngredientSearchSettings,
 	type QuickSimOptimizerMember,
+	type QuickSimOptimizerObjective,
 	type QuickSimOptimizerOptions,
 	type QuickSimOptimizerPhase,
 	type QuickSimOptimizerProgress,
@@ -64,8 +68,11 @@ import {
 } from "../utils/QuickSimOptimizerSearch";
 import {
 	loadQuickSimIngredientSearchSettings,
+	loadQuickSimOptimizerObjective,
 	saveQuickSimIngredientSearchSettings,
+	saveQuickSimOptimizerObjective,
 } from "../utils/QuickSimOptimizerStorage";
+import { getPokemonResearchBonusFlags } from "../utils/ResearchRewardCalculator";
 import { buildSpecialPokemonExclusiveGroups } from "../utils/SpecialPokemonUtils";
 import { buildStrengthParameterFromTimelineBonusSettings } from "../utils/TimelineBonusSettingsBridge";
 import { NUMERIC_TEXT_FIELD_SX } from "./CookingSettingsStyles";
@@ -220,6 +227,58 @@ const TARGET_LABELS: Readonly<
 	},
 };
 
+const OBJECTIVE_LABELS: Readonly<
+	Record<
+		QuickSimOptimizerObjective,
+		{
+			key: string;
+			defaultValue: string;
+			metricKey: string;
+			metricDefaultValue: string;
+			headerKey: string;
+			headerDefaultValue: string;
+		}
+	>
+> = {
+	ep: {
+		key: "TeamTimeline.quick optimizer objective ep",
+		defaultValue: "EP重視",
+		metricKey: "TeamTimeline.quick optimizer metric ep",
+		metricDefaultValue: "平均EP",
+		headerKey: "TeamTimeline.quick optimizer mean ep",
+		headerDefaultValue: "平均EP",
+	},
+	dreamShards: {
+		key: "TeamTimeline.quick optimizer objective dream shards",
+		defaultValue: "ゆめのかけら重視",
+		metricKey: "TeamTimeline.quick optimizer metric dream shards",
+		metricDefaultValue: "平均ゆめのかけら",
+		headerKey: "TeamTimeline.quick optimizer mean dream shards",
+		headerDefaultValue: "平均かけら",
+	},
+	researchExp: {
+		key: "TeamTimeline.quick optimizer objective research exp",
+		defaultValue: "リサーチEXP重視",
+		metricKey: "TeamTimeline.quick optimizer metric research exp",
+		metricDefaultValue: "平均リサーチEXP",
+		headerKey: "TeamTimeline.quick optimizer mean research exp",
+		headerDefaultValue: "平均EXP",
+	},
+};
+
+function resolveEntryPrimaryMetric(
+	entry: QuickSimOptimizerResultEntry,
+	objective: QuickSimOptimizerObjective,
+): number {
+	if (objective === "dreamShards") {
+		return entry.meanDreamShards ?? 0;
+	}
+	if (objective === "researchExp") {
+		return entry.meanResearchExp ?? 0;
+	}
+	return entry.meanEP;
+}
+
 function resolveBaseSeed(
 	seedMode: "random" | "fixed",
 	configSeed: number,
@@ -237,6 +296,7 @@ function resolveBaseSeed(
  */
 function buildOptimizerSignature(input: {
 	target: QuickSimOptimizerTarget;
+	objective: QuickSimOptimizerObjective;
 	members: readonly QuickSimOptimizerMember[];
 	timeSlots: readonly TimeSlot[];
 	simulationConfig: SimulationConfig;
@@ -247,6 +307,7 @@ function buildOptimizerSignature(input: {
 	const includesIngredients = optimizerTargetIncludesIngredients(input.target);
 	return JSON.stringify({
 		target: input.target,
+		objective: input.objective,
 		members: input.members,
 		timeSlots: input.timeSlots,
 		simulationConfig: { ...input.simulationConfig, seed: 0 },
@@ -321,6 +382,9 @@ export default function QuickSimOptimizerPanel({
 	const [target, setTarget] = useState<QuickSimOptimizerTarget>(
 		DEFAULT_QUICK_SIM_OPTIMIZER_TARGET,
 	);
+	const [objective, setObjective] = useState<QuickSimOptimizerObjective>(() =>
+		loadQuickSimOptimizerObjective(),
+	);
 	const [ingredientSettings, setIngredientSettings] =
 		useState<QuickSimIngredientSearchSettings>(() =>
 			loadQuickSimIngredientSearchSettings(),
@@ -367,6 +431,7 @@ export default function QuickSimOptimizerPanel({
 		() =>
 			buildOptimizerSignature({
 				target,
+				objective,
 				members: optimizerMembers,
 				timeSlots,
 				simulationConfig,
@@ -376,6 +441,7 @@ export default function QuickSimOptimizerPanel({
 			}),
 		[
 			target,
+			objective,
 			optimizerMembers,
 			timeSlots,
 			simulationConfig,
@@ -480,6 +546,17 @@ export default function QuickSimOptimizerPanel({
 		}
 	}, []);
 
+	const handleObjectiveChange = useCallback(
+		(event: SelectChangeEvent<string>) => {
+			const value = event.target.value;
+			if (isQuickSimOptimizerObjective(value)) {
+				setObjective(value);
+				saveQuickSimOptimizerObjective(value);
+			}
+		},
+		[],
+	);
+
 	const handleTotalCountChange = useCallback(
 		(value: number) => {
 			updateIngredientSettings({
@@ -507,6 +584,13 @@ export default function QuickSimOptimizerPanel({
 		}
 		const runSignature = signature;
 		const runTarget = target;
+		const runObjective = objective;
+		const memberResearchBonusFlags = optimizerMembers.map((member) => {
+			const item = box.getById(member.pokemonId);
+			return item
+				? getPokemonResearchBonusFlags(item)
+				: { hasDreamShardBonus: false, hasResearchExpBonus: false };
+		});
 		const context: QuickSimEvaluatorContext = {
 			box,
 			members: optimizerMembers,
@@ -553,6 +637,10 @@ export default function QuickSimOptimizerPanel({
 					baseSeed: resolveBaseSeed(seedMode, simulationConfig.seed),
 					signal: abortController.signal,
 					target: runTarget,
+					objective: runObjective,
+					memberResearchBonusFlags,
+					isResearchRankMax:
+						simulationConfig.researchRewardSettings?.isResearchRankMax === true,
 					...(optimizerTargetIncludesIngredients(runTarget)
 						? {
 								ingredientEvaluator: handle.evaluator,
@@ -595,6 +683,7 @@ export default function QuickSimOptimizerPanel({
 		disabledReason,
 		signature,
 		target,
+		objective,
 		box,
 		optimizerMembers,
 		members,
@@ -649,13 +738,18 @@ export default function QuickSimOptimizerPanel({
 	const effectiveTotalCount = ingredientSpace?.effectiveTotalCount ?? 0;
 
 	const renderNote = (): string => {
+		const metricLabel = t(
+			OBJECTIVE_LABELS[objective].metricKey,
+			OBJECTIVE_LABELS[objective].metricDefaultValue,
+		);
 		if (target === "ingredients") {
 			return t(
-				"TeamTimeline.quick optimizer ingredient note",
-				"起用率はそのままに、初期食材の合計{{total}}個（{{step}}個刻み、食材ごとの上限まで）の配分から平均EPが高い上位{{count}}件を探します。探索は{{searchTrials}}試行、結果は{{finalTrials}}試行の平均です。",
+				"TeamTimeline.quick optimizer ingredient note with metric",
+				"起用率はそのままに、初期食材の合計{{total}}個（{{step}}個刻み、食材ごとの上限まで）の配分から{{metric}}が高い上位{{count}}件を探します。探索は{{searchTrials}}試行、結果は{{finalTrials}}試行の平均です。",
 				{
 					total: ingredientSettings.totalCount.toLocaleString(),
 					step: QUICK_SIM_INGREDIENT_STEP_COUNT,
+					metric: metricLabel,
 					count: QUICK_SIM_OPTIMIZER_RESULT_COUNT,
 					searchTrials: QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
 					finalTrials: QUICK_SIM_OPTIMIZER_FINAL_TRIALS.toLocaleString(),
@@ -664,21 +758,23 @@ export default function QuickSimOptimizerPanel({
 		}
 		if (target === "both") {
 			return t(
-				"TeamTimeline.quick optimizer both note",
-				"起用率の上位{{k}}候補それぞれについて初期食材の配分も探し、組み合わせで平均EPを比べます。探索は{{searchTrials}}試行、結果は{{finalTrials}}試行の平均です。",
+				"TeamTimeline.quick optimizer both note with metric",
+				"起用率の上位{{k}}候補それぞれについて初期食材の配分も探し、組み合わせで{{metric}}を比べます。探索は{{searchTrials}}試行、結果は{{finalTrials}}試行の平均です。",
 				{
 					k: QUICK_SIM_OPTIMIZER_JOINT_USAGE_CANDIDATES,
+					metric: metricLabel,
 					searchTrials: QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
 					finalTrials: QUICK_SIM_OPTIMIZER_FINAL_TRIALS.toLocaleString(),
 				},
 			);
 		}
 		return t(
-			"TeamTimeline.quick optimizer note",
-			"起用方法はそのままに、{{step}}%刻みで合計{{limit}}%になる起用率の組み合わせから平均EPが高い上位{{count}}件を探します。探索は{{searchTrials}}試行、結果は{{finalTrials}}試行の平均です。",
+			"TeamTimeline.quick optimizer note with metric",
+			"起用方法はそのままに、{{step}}%刻みで合計{{limit}}%になる起用率の組み合わせから{{metric}}が高い上位{{count}}件を探します。探索は{{searchTrials}}試行、結果は{{finalTrials}}試行の平均です。",
 			{
 				step: QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 				limit: QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT,
+				metric: metricLabel,
 				count: QUICK_SIM_OPTIMIZER_RESULT_COUNT,
 				searchTrials: QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
 				finalTrials: QUICK_SIM_OPTIMIZER_FINAL_TRIALS.toLocaleString(),
@@ -741,7 +837,12 @@ export default function QuickSimOptimizerPanel({
 				),
 			);
 		}
-		const baseEP = resultValue.current?.meanEP ?? 0;
+		const resultObjective =
+			resultValue.objective ?? DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE;
+		const primaryMetric = resolveEntryPrimaryMetric(entry, resultObjective);
+		const baseMetric = resultValue.current
+			? resolveEntryPrimaryMetric(resultValue.current, resultObjective)
+			: 0;
 		const rowBackground = isCurrent ? CURRENT_ROW_BACKGROUND : ROW_BACKGROUND;
 		return (
 			<tr
@@ -783,18 +884,40 @@ export default function QuickSimOptimizerPanel({
 						);
 					})}
 				{showStock && renderStockCell(entry, testId)}
-				<td
-					style={{ ...TABLE_CELL_SX, textAlign: "right" }}
-					data-testid={`${testId}-ep`}
-				>
-					{Math.round(entry.meanEP).toLocaleString()}
-				</td>
+				{resultObjective !== "ep" && (
+					<td
+						style={{ ...TABLE_CELL_SX, textAlign: "right", fontWeight: 700 }}
+						data-testid={
+							resultObjective === "dreamShards"
+								? `${testId}-dream-shards`
+								: `${testId}-research-exp`
+						}
+					>
+						{Math.round(primaryMetric).toLocaleString()}
+					</td>
+				)}
+				{resultObjective === "ep" && (
+					<td
+						style={{ ...TABLE_CELL_SX, textAlign: "right" }}
+						data-testid={`${testId}-ep`}
+					>
+						{Math.round(entry.meanEP).toLocaleString()}
+					</td>
+				)}
 				<td
 					style={{ ...TABLE_CELL_SX, textAlign: "right" }}
 					data-testid={`${testId}-delta`}
 				>
-					{isCurrent ? "-" : formatPercentDelta(entry.meanEP, baseEP)}
+					{isCurrent ? "-" : formatPercentDelta(primaryMetric, baseMetric)}
 				</td>
+				{resultObjective !== "ep" && (
+					<td
+						style={{ ...TABLE_CELL_SX, textAlign: "right", color: "#555" }}
+						data-testid={`${testId}-ep`}
+					>
+						{Math.round(entry.meanEP).toLocaleString()}
+					</td>
+				)}
 				{showUsage && (
 					<td style={TABLE_CELL_SX} data-testid={`${testId}-swaps`}>
 						{entry.swapsPerDay.toLocaleString()}
@@ -928,6 +1051,8 @@ export default function QuickSimOptimizerPanel({
 		result !== null && optimizerTargetIncludesUsage(result.value.target);
 	const resultShowsStock =
 		result !== null && optimizerTargetIncludesIngredients(result.value.target);
+	const resultObjective =
+		result?.value.objective ?? DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE;
 
 	return (
 		<Box sx={PANEL_SX} data-testid="quick-sim-optimizer">
@@ -943,6 +1068,32 @@ export default function QuickSimOptimizerPanel({
 				<Typography variant="subtitle2" sx={{ mr: "auto" }}>
 					{t("TeamTimeline.quick optimizer title", "起用率の最適化")}
 				</Typography>
+				<Select
+					value={objective}
+					onChange={handleObjectiveChange}
+					variant="standard"
+					disableUnderline
+					disabled={running}
+					sx={TARGET_SELECT_SX}
+					inputProps={{
+						"aria-label": t("TeamTimeline.quick optimizer objective", "目的"),
+					}}
+					data-testid="quick-sim-optimizer-objective"
+				>
+					{QUICK_SIM_OPTIMIZER_OBJECTIVES.map((candidate) => (
+						<MenuItem
+							key={candidate}
+							value={candidate}
+							sx={TARGET_MENU_ITEM_SX}
+							data-testid={`quick-sim-optimizer-objective-${candidate}`}
+						>
+							{t(
+								OBJECTIVE_LABELS[candidate].key,
+								OBJECTIVE_LABELS[candidate].defaultValue,
+							)}
+						</MenuItem>
+					))}
+				</Select>
 				<Select
 					value={target}
 					onChange={handleTargetChange}
@@ -1098,11 +1249,19 @@ export default function QuickSimOptimizerPanel({
 										</th>
 									)}
 									<th style={TABLE_CELL_SX}>
-										{t("TeamTimeline.quick optimizer mean ep", "平均EP")}
+										{t(
+											OBJECTIVE_LABELS[resultObjective].headerKey,
+											OBJECTIVE_LABELS[resultObjective].headerDefaultValue,
+										)}
 									</th>
 									<th style={TABLE_CELL_SX}>
 										{t("TeamTimeline.quick optimizer delta", "現在比")}
 									</th>
+									{resultObjective !== "ep" && (
+										<th style={TABLE_CELL_SX}>
+											{t("TeamTimeline.quick optimizer mean ep", "平均EP")}
+										</th>
+									)}
 									{resultShowsUsage && (
 										<th style={TABLE_CELL_SX}>
 											{t(
