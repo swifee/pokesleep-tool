@@ -53,6 +53,7 @@ import InitialIngredientsPanel from "./InitialIngredientsPanel";
 import QuickSimImportConfirmDialog from "./QuickSimImportConfirmDialog";
 import QuickSimMemberList from "./QuickSimMemberList";
 import QuickSimOptimizerPanel from "./QuickSimOptimizerPanel";
+import QuickSimPatternPanel from "./QuickSimPatternPanel";
 import SummaryValueModeToggle from "./SummaryValueModeToggle";
 import TeamSummaryRow from "./TeamSummaryRow";
 import type { TimelineDisplayMode } from "./TimelineCell";
@@ -675,6 +676,8 @@ export default function QuickSimTab({
 					"チームに入れたいポケモンと起用率を選ぶだけで、入れ替えを自動設定してシミュレーションします。",
 				)}
 			</Typography>
+
+			<QuickSimPatternPanel />
 
 			<QuickSimMemberList
 				members={members}

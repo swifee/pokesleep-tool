@@ -16,6 +16,11 @@ export type RemoteBoxItems = {
 	items: RemoteBoxEntry[];
 	/** True if the box is empty and has never been initialized. */
 	needsInit: boolean;
+	/**
+	 * Server-side box version, incremented on every change.
+	 * Lets clients tell whether the box moved on since they last saw it.
+	 */
+	version?: number;
 };
 
 /**
