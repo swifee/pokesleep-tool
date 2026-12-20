@@ -11,8 +11,10 @@
 export interface ResearchRewardSettings {
 	/** リサーチランク上限（カンスト）: ON のときリサーチEXPを 1:1 でゆめのかけらへ変換する */
 	isResearchRankMax: boolean;
-	/** 睡眠リサーチのゆめのかけら倍率（イベント・こううんのおこう等） */
+	/** 睡眠リサーチのゆめのかけら倍率（こううんのおこう等の追加倍率） */
 	researchDreamShardMultiplier: number;
+	/** メインスキル（ゆめのかけらゲットS等）のゆめのかけら追加倍率 */
+	skillDreamShardMultiplier: number;
 	/** 睡眠リサーチのリサーチEXP倍率（イベント・しゅうちゅうのおこう等） */
 	researchExpMultiplier: number;
 	/** ねむけパワー倍率（グッドスリープデー等） */
@@ -23,6 +25,7 @@ export interface ResearchRewardSettings {
 export const DEFAULT_RESEARCH_REWARD_SETTINGS: ResearchRewardSettings = {
 	isResearchRankMax: false,
 	researchDreamShardMultiplier: 1,
+	skillDreamShardMultiplier: 1,
 	researchExpMultiplier: 1,
 	drowsyPowerMultiplier: 1,
 };
@@ -30,6 +33,11 @@ export const DEFAULT_RESEARCH_REWARD_SETTINGS: ResearchRewardSettings = {
 /** 設定 UI で選択可能なリサーチゆめのかけら／EXP倍率の候補 */
 export const RESEARCH_REWARD_MULTIPLIER_OPTIONS: readonly number[] = [
 	1, 1.5, 2, 3, 4,
+];
+
+/** 設定 UI で選択可能なスキルゆめのかけら追加倍率の候補 */
+export const SKILL_DREAM_SHARD_MULTIPLIER_OPTIONS: readonly number[] = [
+	1, 1.5, 2,
 ];
 
 /** 設定 UI で選択可能なねむけパワー倍率の候補 */
@@ -106,6 +114,10 @@ export function normalizeResearchRewardSettings(
 		researchDreamShardMultiplier: clampMultiplier(
 			settings?.researchDreamShardMultiplier,
 			DEFAULT_RESEARCH_REWARD_SETTINGS.researchDreamShardMultiplier,
+		),
+		skillDreamShardMultiplier: clampMultiplier(
+			settings?.skillDreamShardMultiplier,
+			DEFAULT_RESEARCH_REWARD_SETTINGS.skillDreamShardMultiplier,
 		),
 		researchExpMultiplier: clampMultiplier(
 			settings?.researchExpMultiplier,

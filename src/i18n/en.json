@@ -464,6 +464,8 @@
 			"research rank max": "Research Rank Cap (Max)",
 			"research rank max note": "When enabled, converts Research EXP 1:1 into Dream Shards and adds it to the total.",
 			"research dream shard multiplier": "Research Dream Shard Multiplier",
+			"skill dream shard multiplier": "Skill Dream Shard Multiplier",
+			"event dream shard bonus active": "Event bonus active: Research Dream Shards ×{{research}} / Dream Shard Skill ×{{skill}} (Total: Research ×{{totalResearch}} / Skill ×{{totalSkill}})",
 			"research exp multiplier": "Research EXP Multiplier",
 			"drowsy power multiplier": "Drowsy Power Multiplier",
 			"research reward estimation note": "* Expected values per island are precomputed from open-source sleep style & SPO data (EX islands are estimated via EX SPO scaling).",

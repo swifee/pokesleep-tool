@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	DEFAULT_QUICK_SIM_INGREDIENT_TOTAL_COUNT,
+	DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
 	QUICK_SIM_INGREDIENT_COUNT_LIMIT,
 } from "../types/QuickSimOptimizerTypes";
 import {
 	loadQuickSimIngredientSearchSettings,
+	loadQuickSimOptimizerObjective,
 	normalizeQuickSimIngredientSearchSettings,
+	normalizeQuickSimOptimizerObjective,
 	STORAGE_KEY_QUICK_SIM_OPTIMIZER,
 	saveQuickSimIngredientSearchSettings,
+	saveQuickSimOptimizerObjective,
 } from "./QuickSimOptimizerStorage";
 
 describe("QuickSimOptimizerStorage", () => {
@@ -20,14 +24,23 @@ describe("QuickSimOptimizerStorage", () => {
 			totalCount: DEFAULT_QUICK_SIM_INGREDIENT_TOTAL_COUNT,
 			maxCountByIngredient: {},
 		});
+		expect(loadQuickSimOptimizerObjective()).toBe(
+			DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
+		);
 		localStorage.setItem(STORAGE_KEY_QUICK_SIM_OPTIMIZER, "{not json");
 		expect(loadQuickSimIngredientSearchSettings().totalCount).toBe(
 			DEFAULT_QUICK_SIM_INGREDIENT_TOTAL_COUNT,
+		);
+		expect(loadQuickSimOptimizerObjective()).toBe(
+			DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
 		);
 		expect(normalizeQuickSimIngredientSearchSettings([1, 2])).toEqual({
 			totalCount: DEFAULT_QUICK_SIM_INGREDIENT_TOTAL_COUNT,
 			maxCountByIngredient: {},
 		});
+		expect(normalizeQuickSimOptimizerObjective({ objective: "unknown" })).toBe(
+			DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
+		);
 	});
 
 	it("clamps counts to non-negative integers within the limit and drops unknown ingredients", () => {
@@ -50,14 +63,28 @@ describe("QuickSimOptimizerStorage", () => {
 		});
 	});
 
-	it("round-trips through localStorage", () => {
+	it("round-trips through localStorage without clobbering objective or ingredient settings", () => {
 		saveQuickSimIngredientSearchSettings({
 			totalCount: 800,
 			maxCountByIngredient: { apple: 210, tomato: 60 },
 		});
+		saveQuickSimOptimizerObjective("dreamShards");
+
 		expect(loadQuickSimIngredientSearchSettings()).toEqual({
 			totalCount: 800,
 			maxCountByIngredient: { apple: 210, tomato: 60 },
+		});
+		expect(loadQuickSimOptimizerObjective()).toBe("dreamShards");
+
+		// 初期食材側を更新しても objective が維持されること
+		saveQuickSimIngredientSearchSettings({
+			totalCount: 600,
+			maxCountByIngredient: { milk: 120 },
+		});
+		expect(loadQuickSimOptimizerObjective()).toBe("dreamShards");
+		expect(loadQuickSimIngredientSearchSettings()).toEqual({
+			totalCount: 600,
+			maxCountByIngredient: { milk: 120 },
 		});
 	});
 });

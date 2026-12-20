@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emptyBonusEffects } from "../../../../data/events";
 import fields from "../../../../data/fields";
 import { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import PokemonIv from "../../../../util/PokemonIv";
@@ -13,6 +14,7 @@ import {
 	extractSleepResearchBonusCounts,
 	lookupResearchBaseReward,
 	normalizeResearchFieldIndex,
+	resolveEventDreamShardBonus,
 	resolveSnorlaxRankIndex,
 } from "./ResearchRewardCalculator";
 
@@ -217,6 +219,72 @@ describe("ResearchRewardCalculator", () => {
 			expect(boostedMaxSummary.researchDreamShards).toBeLessThan(
 				normalSummary.researchDreamShards * 2.02,
 			);
+		});
+
+		it("イベントのリサーチゆめのかけら倍率と手動倍率（こううんのおこう等）が乗算で合算される", () => {
+			const dailyInputs = [
+				{
+					dayIndex: 0,
+					dayTotalEP: 1_000_000,
+					sleepScore: 100,
+					dreamShardBonusCount: 0,
+					researchExpBonusCount: 0,
+				},
+			];
+			const base = calculateResearchRewardSummary({
+				fieldIndex: 0,
+				isGoodCampTicketSet: false,
+				skillDreamShards: 0,
+				dailyInputs,
+			});
+			const eventAndIncense = calculateResearchRewardSummary({
+				fieldIndex: 0,
+				isGoodCampTicketSet: false,
+				skillDreamShards: 0,
+				dailyInputs,
+				settings: {
+					researchDreamShardMultiplier: 2,
+				},
+				eventResearchDreamShardMultiplier: 2,
+			});
+			expect(
+				Math.abs(
+					eventAndIncense.researchDreamShards - base.researchDreamShards * 4,
+				),
+			).toBeLessThanOrEqual(4);
+		});
+	});
+
+	describe("resolveEventDreamShardBonus", () => {
+		it("ホリデー2026はリサーチ2倍・スキル2倍、ドリームシャードウィークはリサーチ1倍・スキル1.5倍、イベントなしは1倍", () => {
+			const emptyCustom = { target: {}, effects: emptyBonusEffects };
+			expect(
+				resolveEventDreamShardBonus({
+					event: "holiday 2026",
+					customEventBonus: emptyCustom,
+				}),
+			).toEqual({
+				researchDreamShardMultiplier: 2,
+				skillDreamShardMultiplier: 2,
+			});
+			expect(
+				resolveEventDreamShardBonus({
+					event: "dream shard week 3",
+					customEventBonus: emptyCustom,
+				}),
+			).toEqual({
+				researchDreamShardMultiplier: 1,
+				skillDreamShardMultiplier: 1.5,
+			});
+			expect(
+				resolveEventDreamShardBonus({
+					event: "none",
+					customEventBonus: emptyCustom,
+				}),
+			).toEqual({
+				researchDreamShardMultiplier: 1,
+				skillDreamShardMultiplier: 1,
+			});
 		});
 	});
 });

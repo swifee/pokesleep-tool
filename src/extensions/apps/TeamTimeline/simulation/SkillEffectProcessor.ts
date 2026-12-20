@@ -1363,6 +1363,7 @@ export function processSkillTriggers(
 		);
 		const dreamShardMultiplier =
 			ingredientDrawMultiplier *
+			(pokemonBonus?.dreamShardMultiplier ?? 1) *
 			(pokemonBonus?.mainSkillDreamShardMultiplier ?? 1);
 		const ingredientPerTrigger = Math.floor(
 			getSkillValue(skillName, skillLevel) * ingredientDrawMultiplier,

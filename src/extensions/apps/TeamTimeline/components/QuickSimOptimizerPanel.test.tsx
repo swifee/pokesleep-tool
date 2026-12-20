@@ -794,5 +794,36 @@ describe("QuickSimOptimizerPanel", () => {
 		expect(
 			screen.getByTestId("quick-sim-optimizer-row-1-delta").textContent,
 		).toBe("+20.0%");
+		// localStorage に objective が永続化されていること
+		expect(
+			JSON.parse(localStorage.getItem(STORAGE_KEY_QUICK_SIM_OPTIMIZER) ?? "{}")
+				.objective,
+		).toBe("dreamShards");
+	});
+
+	it("localStorage に保存された最適化目的（objective）を初期表示時に復元する", async () => {
+		localStorage.setItem(
+			STORAGE_KEY_QUICK_SIM_OPTIMIZER,
+			JSON.stringify({
+				totalCount: 300,
+				maxCountByIngredient: {},
+				objective: "researchExp",
+			}),
+		);
+		runOptimizationMock.mockResolvedValue({
+			...createResult(6, "usage"),
+			objective: "researchExp",
+		});
+
+		renderPanel(6);
+		fireEvent.click(screen.getByTestId("quick-sim-optimizer-run"));
+		await waitFor(() => {
+			expect(runOptimizationMock).toHaveBeenCalledTimes(1);
+		});
+		expect(runOptimizationMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				objective: "researchExp",
+			}),
+		);
 	});
 });

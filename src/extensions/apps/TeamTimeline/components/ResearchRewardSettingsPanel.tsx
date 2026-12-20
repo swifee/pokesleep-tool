@@ -14,10 +14,14 @@ import {
 	normalizeResearchRewardSettings,
 	RESEARCH_REWARD_MULTIPLIER_OPTIONS,
 	type ResearchRewardSettings,
+	SKILL_DREAM_SHARD_MULTIPLIER_OPTIONS,
 } from "../types/ResearchRewardTypes";
+import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes";
+import { resolveEventDreamShardBonus } from "../utils/ResearchRewardCalculator";
 
 interface ResearchRewardSettingsPanelProps {
 	settings?: ResearchRewardSettings;
+	bonusSettings?: Pick<TimelineBonusSettings, "event" | "customEventBonus">;
 	onChange: (next: ResearchRewardSettings) => void;
 }
 
@@ -26,9 +30,25 @@ interface ResearchRewardSettingsPanelProps {
  * リサーチランク上限（カンスト）や、イベント・おこう等の倍率を設定する。
  */
 const ResearchRewardSettingsPanel = React.memo(
-	({ settings, onChange }: ResearchRewardSettingsPanelProps) => {
+	({ settings, bonusSettings, onChange }: ResearchRewardSettingsPanelProps) => {
 		const { t } = useTranslation();
 		const normalized = normalizeResearchRewardSettings(settings);
+		const eventBonus = resolveEventDreamShardBonus(bonusSettings);
+		const hasEventDreamShardBonus =
+			eventBonus.researchDreamShardMultiplier !== 1 ||
+			eventBonus.skillDreamShardMultiplier !== 1;
+		const totalResearchDreamShardMultiplier =
+			Math.round(
+				normalized.researchDreamShardMultiplier *
+					eventBonus.researchDreamShardMultiplier *
+					100,
+			) / 100;
+		const totalSkillDreamShardMultiplier =
+			Math.round(
+				normalized.skillDreamShardMultiplier *
+					eventBonus.skillDreamShardMultiplier *
+					100,
+			) / 100;
 
 		const handleRankMaxChange = React.useCallback(
 			(event: React.ChangeEvent<HTMLInputElement>) => {
@@ -45,6 +65,16 @@ const ResearchRewardSettingsPanel = React.memo(
 				onChange({
 					...normalized,
 					researchDreamShardMultiplier: Number(event.target.value),
+				});
+			},
+			[normalized, onChange],
+		);
+
+		const handleSkillDreamShardMultiplierChange = React.useCallback(
+			(event: SelectChangeEvent<number>) => {
+				onChange({
+					...normalized,
+					skillDreamShardMultiplier: Number(event.target.value),
 				});
 			},
 			[normalized, onChange],
@@ -122,6 +152,48 @@ const ResearchRewardSettingsPanel = React.memo(
 
 				<SectionRow>
 					<span>
+						{t(
+							"TeamTimeline.skill dream shard multiplier",
+							"スキルゆめのかけら倍率",
+						)}
+						:
+					</span>
+					<Select
+						size="small"
+						variant="standard"
+						value={normalized.skillDreamShardMultiplier}
+						onChange={handleSkillDreamShardMultiplierChange}
+						data-testid="skill-dream-shard-multiplier-select"
+						sx={{ minWidth: "7rem" }}
+					>
+						{SKILL_DREAM_SHARD_MULTIPLIER_OPTIONS.map((option) => (
+							<MenuItem key={option} value={option}>
+								×{option}
+							</MenuItem>
+						))}
+					</Select>
+				</SectionRow>
+
+				{hasEventDreamShardBonus && (
+					<EventBonusNotice
+						variant="body2"
+						data-testid="event-dream-shard-bonus-notice"
+					>
+						{t(
+							"TeamTimeline.event dream shard bonus active",
+							"イベントボーナス適用中: リサーチゆめのかけら ×{{research}} / ゆめのかけらスキル ×{{skill}}（合計倍率: リサーチ ×{{totalResearch}} / スキル ×{{totalSkill}}）",
+							{
+								research: eventBonus.researchDreamShardMultiplier,
+								skill: eventBonus.skillDreamShardMultiplier,
+								totalResearch: totalResearchDreamShardMultiplier,
+								totalSkill: totalSkillDreamShardMultiplier,
+							},
+						)}
+					</EventBonusNotice>
+				)}
+
+				<SectionRow>
+					<span>
 						{t("TeamTimeline.research exp multiplier", "リサーチEXP倍率")}:
 					</span>
 					<Select
@@ -195,6 +267,16 @@ const SectionRow = styled("div")({
 const HelperText = styled(Typography)({
 	fontSize: "0.78rem",
 	lineHeight: 1.4,
+});
+
+const EventBonusNotice = styled(Typography)({
+	fontSize: "0.78rem",
+	lineHeight: 1.4,
+	marginTop: "6px",
+	padding: "6px 8px",
+	borderRadius: "6px",
+	backgroundColor: "#fff8e1",
+	color: "#7a4f01",
 });
 
 export default ResearchRewardSettingsPanel;

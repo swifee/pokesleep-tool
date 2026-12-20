@@ -68,7 +68,9 @@ import {
 } from "../utils/QuickSimOptimizerSearch";
 import {
 	loadQuickSimIngredientSearchSettings,
+	loadQuickSimOptimizerObjective,
 	saveQuickSimIngredientSearchSettings,
+	saveQuickSimOptimizerObjective,
 } from "../utils/QuickSimOptimizerStorage";
 import { getPokemonResearchBonusFlags } from "../utils/ResearchRewardCalculator";
 import { buildSpecialPokemonExclusiveGroups } from "../utils/SpecialPokemonUtils";
@@ -380,8 +382,8 @@ export default function QuickSimOptimizerPanel({
 	const [target, setTarget] = useState<QuickSimOptimizerTarget>(
 		DEFAULT_QUICK_SIM_OPTIMIZER_TARGET,
 	);
-	const [objective, setObjective] = useState<QuickSimOptimizerObjective>(
-		DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
+	const [objective, setObjective] = useState<QuickSimOptimizerObjective>(() =>
+		loadQuickSimOptimizerObjective(),
 	);
 	const [ingredientSettings, setIngredientSettings] =
 		useState<QuickSimIngredientSearchSettings>(() =>
@@ -549,6 +551,7 @@ export default function QuickSimOptimizerPanel({
 			const value = event.target.value;
 			if (isQuickSimOptimizerObjective(value)) {
 				setObjective(value);
+				saveQuickSimOptimizerObjective(value);
 			}
 		},
 		[],

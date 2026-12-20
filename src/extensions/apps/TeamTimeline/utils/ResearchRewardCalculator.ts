@@ -11,6 +11,7 @@
  * - カビゴンランクアップ報酬は `src/data/field.json` のランク必要エナジー差分 ÷ 90 で算出する。
  */
 
+import { getEventBonus } from "../../../../data/events";
 import fields from "../../../../data/fields";
 import type { PokemonBoxItem } from "../../../../util/Box/PokemonBox";
 import Rank from "../../../../util/Rank";
@@ -24,6 +25,7 @@ import {
 	type ResearchRewardSettings,
 	type ResearchRewardSummary,
 } from "../types/ResearchRewardTypes";
+import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes";
 import type { TimeSlotResult } from "../types/TimeSlotTypes";
 import type { ExpandedTimelineSlot } from "./TimelineDayExpansion";
 
@@ -82,6 +84,52 @@ export interface DailyResearchInput {
 	dreamShardBonusCount: number;
 	/** 就寝チーム内のリサーチEXPボーナス保有数 */
 	researchExpBonusCount: number;
+}
+
+/** ホリデー系イベント名パターン（リサーチゆめのかけら2倍） */
+const HOLIDAY_EVENT_NAME_PATTERN = /^holiday \d{4}$/;
+
+/** イベントに紐づくゆめのかけら関連倍率 */
+export interface EventDreamShardBonus {
+	/** イベントによる睡眠リサーチゆめのかけら倍率 */
+	researchDreamShardMultiplier: number;
+	/** イベントによるメインスキル（ゆめのかけらゲットS等）倍率 */
+	skillDreamShardMultiplier: number;
+}
+
+/**
+ * 選択中イベントに紐づくゆめのかけら倍率（リサーチ・メインスキル）を解決する。
+ *
+ * - メインスキル倍率は `src/data/event.json` の `effects.dreamShard` を参照する
+ *   （例: `holiday 2026` は 2倍、`dream shard week` 系は 1.5倍）。
+ * - 睡眠リサーチのゆめのかけら倍率は `src/data/event.json` に項目が存在しないため、
+ *   ホリデー系イベント（`holiday 2026` 等）に対して 2倍 を拡張側で自動適用する。
+ */
+export function resolveEventDreamShardBonus(
+	bonusSettings?: Pick<
+		TimelineBonusSettings,
+		"event" | "customEventBonus"
+	> | null,
+): EventDreamShardBonus {
+	if (!bonusSettings || bonusSettings.event === "none") {
+		return {
+			researchDreamShardMultiplier: 1,
+			skillDreamShardMultiplier: 1,
+		};
+	}
+	const eventEffects = getEventBonus(
+		bonusSettings.event,
+		bonusSettings.customEventBonus,
+	);
+	const researchDreamShardMultiplier = HOLIDAY_EVENT_NAME_PATTERN.test(
+		bonusSettings.event,
+	)
+		? 2
+		: 1;
+	return {
+		researchDreamShardMultiplier,
+		skillDreamShardMultiplier: eventEffects.dreamShard,
+	};
 }
 
 /**
@@ -323,10 +371,20 @@ export function calculateResearchRewardSummary(input: {
 	skillDreamShards: number;
 	dailyInputs: readonly DailyResearchInput[];
 	settings?: Partial<ResearchRewardSettings> | null;
+	/** イベント由来の睡眠リサーチゆめのかけら倍率（未指定時は 1） */
+	eventResearchDreamShardMultiplier?: number;
 }): ResearchRewardSummary {
 	const settings = normalizeResearchRewardSettings(
 		input.settings ?? DEFAULT_RESEARCH_REWARD_SETTINGS,
 	);
+	const eventResearchMultiplier =
+		typeof input.eventResearchDreamShardMultiplier === "number" &&
+		Number.isFinite(input.eventResearchDreamShardMultiplier) &&
+		input.eventResearchDreamShardMultiplier > 0
+			? input.eventResearchDreamShardMultiplier
+			: 1;
+	const effectiveResearchDreamShardMultiplier =
+		settings.researchDreamShardMultiplier * eventResearchMultiplier;
 	const fieldIndex = normalizeResearchFieldIndex(input.fieldIndex);
 	const skillDreamShards = Math.max(0, input.skillDreamShards);
 
@@ -374,7 +432,7 @@ export function calculateResearchRewardSummary(input: {
 			researchDreamShards = Math.round(
 				base.dreamShards *
 					dsbMultiplier *
-					settings.researchDreamShardMultiplier,
+					effectiveResearchDreamShardMultiplier,
 			);
 			researchExp = Math.round(
 				base.researchExp * rebMultiplier * settings.researchExpMultiplier,

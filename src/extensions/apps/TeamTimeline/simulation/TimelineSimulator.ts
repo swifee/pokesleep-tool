@@ -22,7 +22,10 @@ import type {
 	CookingSimulationResult,
 	CookingSimulationSettings,
 } from "../types/CookingTypes";
-import type { ResearchRewardSettings } from "../types/ResearchRewardTypes";
+import {
+	normalizeResearchRewardSettings,
+	type ResearchRewardSettings,
+} from "../types/ResearchRewardTypes";
 import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes";
 import {
 	type DailySummary,
@@ -50,6 +53,7 @@ import { HUGE_MAGO_BERRY_TYPE } from "../utils/HugeMagoBerryUtils";
 import {
 	buildDailyResearchInputsFromTimeline,
 	calculateResearchRewardSummary,
+	resolveEventDreamShardBonus,
 } from "../utils/ResearchRewardCalculator";
 import { buildStrengthParameterFromTimelineBonusSettings } from "../utils/TimelineBonusSettingsBridge";
 import {
@@ -349,6 +353,7 @@ function buildPokemonBonusContext(
 	pokemon: PokemonBoxItem,
 	bonusSettings: TimelineBonusSettings,
 	strengthParameter: StrengthParameter,
+	skillDreamShardMultiplier: number = 1,
 ): PokemonBonusContext {
 	const strength = new PokemonStrength(pokemon.iv, strengthParameter);
 	const bonus = strength.bonusEffects;
@@ -383,7 +388,7 @@ function buildPokemonBonusContext(
 			ingredientMagnetMultiplier: bonus.ingredientMagnet,
 			ingredientDrawMultiplier: bonus.ingredientDraw,
 			skillIngredientMultiplier: bonus.skillIngredient,
-			dreamShardMultiplier: 1,
+			dreamShardMultiplier: skillDreamShardMultiplier,
 			mainSkillDreamShardMultiplier: bonus.dreamShard,
 			berryBurstMultiplier: bonus.berryBurst,
 			berryStrengthBonus: strength.berryStrengthBonus,
@@ -816,6 +821,9 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 		};
 	}
 
+	const normalizedResearchSettings = normalizeResearchRewardSettings(
+		config.researchRewardSettings,
+	);
 	const bonusContextByPokemonId = new Map<number, PokemonBonusContext>();
 	const getPokemonBonusContext = (
 		pokemon: PokemonBoxItem,
@@ -828,6 +836,7 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 			pokemon,
 			bonusSettings,
 			strengthParameter,
+			normalizedResearchSettings.skillDreamShardMultiplier,
 		);
 		bonusContextByPokemonId.set(pokemon.id, built);
 		return built;
@@ -1791,12 +1800,15 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 		dayIngredientEP,
 		cookingResult,
 	});
+	const eventDreamShardBonus = resolveEventDreamShardBonus(bonusSettings);
 	teamSummary.researchReward = calculateResearchRewardSummary({
 		fieldIndex: bonusSettings.fieldIndex,
 		isGoodCampTicketSet: bonusSettings.isGoodCampTicketSet,
 		skillDreamShards: teamSummary.totalDreamShardCount,
 		dailyInputs: dailyResearchInputs,
 		settings: config.researchRewardSettings,
+		eventResearchDreamShardMultiplier:
+			eventDreamShardBonus.researchDreamShardMultiplier,
 	});
 
 	return {
@@ -1942,12 +1954,17 @@ export function calculateSimulationMetricsWithCooking(
 		dreamShardBonusCount: meta.dreamShardBonusCount,
 		researchExpBonusCount: meta.researchExpBonusCount,
 	}));
+	const eventDreamShardBonus = resolveEventDreamShardBonus(
+		snapshot.bonusSettings,
+	);
 	const researchReward = calculateResearchRewardSummary({
 		fieldIndex: snapshot.bonusSettings.fieldIndex,
 		isGoodCampTicketSet: snapshot.bonusSettings.isGoodCampTicketSet,
 		skillDreamShards: snapshot.skillDreamShards,
 		dailyInputs,
 		settings: snapshot.researchRewardSettings,
+		eventResearchDreamShardMultiplier:
+			eventDreamShardBonus.researchDreamShardMultiplier,
 	});
 
 	return {

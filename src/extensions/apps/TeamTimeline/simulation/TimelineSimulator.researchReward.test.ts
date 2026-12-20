@@ -132,6 +132,7 @@ describe("TimelineSimulator researchReward integration", () => {
 				researchRewardSettings: {
 					isResearchRankMax: true,
 					researchDreamShardMultiplier: 1,
+					skillDreamShardMultiplier: 1,
 					researchExpMultiplier: 1,
 					drowsyPowerMultiplier: 1,
 				},
@@ -193,6 +194,7 @@ describe("TimelineSimulator researchReward integration", () => {
 			researchRewardSettings: {
 				isResearchRankMax: true,
 				researchDreamShardMultiplier: 2,
+				skillDreamShardMultiplier: 1,
 				researchExpMultiplier: 1.5,
 				drowsyPowerMultiplier: 1.5,
 			},
@@ -225,6 +227,97 @@ describe("TimelineSimulator researchReward integration", () => {
 		);
 		expect(metrics.totalResearchExp).toBe(
 			fullResult.teamSummary.researchReward?.totalResearchExp,
+		);
+	});
+
+	it("ホリデー2026イベントではリサーチゆめのかけらとゆめのかけらゲットSスキルの両方が2倍になる", () => {
+		// マルノーム（ゆめのかけらゲットS ランダム / どくタイプ）で氷タイプ以外のポケモンにも2倍が効くことを検証
+		const team = [
+			createPokemon(1, "Swalot", 50),
+			createPokemon(2, "Swalot", 50),
+			createPokemon(3, "Swalot", 50),
+			createPokemon(4, "Swalot", 50),
+			createPokemon(5, "Swalot", 50),
+		];
+		const box = new PokemonBox(team);
+		const normalBonus = {
+			...createDefaultTimelineBonusSettings(),
+			fieldIndex: 0,
+			fieldBonus: 50,
+			event: "none",
+		};
+		const holidayBonus = {
+			...normalBonus,
+			event: "holiday 2026",
+		};
+		const config = {
+			seed: 2026,
+			initialEnergy: 80,
+			simulationDays: 3,
+			pityProc: true,
+			startDayOfWeek: MONDAY,
+		};
+
+		const normalResult = runSimulation({
+			team,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config,
+			bonusSettings: normalBonus,
+			box,
+		});
+		const holidayResult = runSimulation({
+			team,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config,
+			bonusSettings: holidayBonus,
+			box,
+		});
+
+		const normalReward = normalResult.teamSummary.researchReward;
+		const holidayReward = holidayResult.teamSummary.researchReward;
+
+		expect(normalReward).toBeDefined();
+		expect(holidayReward).toBeDefined();
+		// スキルゆめのかけらが2倍になること（マルノームは氷タイプでないため発動回数・EPは同じでかけら量のみ2倍）
+		expect(normalReward?.skillDreamShards ?? 0).toBeGreaterThan(0);
+		expect(holidayReward?.skillDreamShards).toBe(
+			(normalReward?.skillDreamShards ?? 0) * 2,
+		);
+		// 睡眠リサーチゆめのかけらも約2倍になること（丸め誤差±日数分を許容）
+		expect(
+			Math.abs(
+				(holidayReward?.researchDreamShards ?? 0) -
+					(normalReward?.researchDreamShards ?? 0) * 2,
+			),
+		).toBeLessThanOrEqual(3);
+
+		// 料理再計算経路（calculateSimulationMetricsWithCooking）でも holiday 2026 の2倍が一致すること
+		const cookingSettings = {
+			...createDefaultCookingSettings(),
+			enabled: true,
+		};
+		const holidayWithCooking = runSimulation({
+			team,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config,
+			bonusSettings: holidayBonus,
+			box,
+			cookingSettings,
+		});
+		const snapshot = runHelpingSimulation({
+			team,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config,
+			bonusSettings: holidayBonus,
+			box,
+			cookingSettings,
+		});
+		const metrics = calculateSimulationMetricsWithCooking(
+			snapshot,
+			cookingSettings,
+		);
+		expect(metrics.totalDreamShards).toBe(
+			holidayWithCooking.teamSummary.researchReward?.totalDreamShards,
 		);
 	});
 });

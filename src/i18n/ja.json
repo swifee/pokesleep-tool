@@ -563,6 +563,8 @@
 			"research rank max": "リサーチランク上限（カンスト）",
 			"research rank max note": "ONのとき、リサーチEXPを1:1でゆめのかけらに変換して合計に加算します。",
 			"research dream shard multiplier": "リサーチゆめのかけら倍率",
+			"skill dream shard multiplier": "スキルゆめのかけら倍率",
+			"event dream shard bonus active": "イベントボーナス適用中: リサーチゆめのかけら ×{{research}} / ゆめのかけらスキル ×{{skill}}（合計倍率: リサーチ ×{{totalResearch}} / スキル ×{{totalSkill}}）",
 			"research exp multiplier": "リサーチEXP倍率",
 			"drowsy power multiplier": "ねむけパワー倍率",
 			"research reward estimation note": "※各島の期待値はオープンソースの寝顔・SPOデータに基づく事前計算テーブルから算出しています（EX島はEX SPO換算による推定値）。",

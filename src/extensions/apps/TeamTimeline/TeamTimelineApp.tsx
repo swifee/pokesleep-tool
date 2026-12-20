@@ -3669,6 +3669,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 					/>
 					<ResearchRewardSettingsPanel
 						settings={state.simulationConfig.researchRewardSettings}
+						bonusSettings={state.bonusSettings}
 						onChange={handleResearchRewardSettingsChange}
 					/>
 					{/* 就寝時げんき設定 */}
