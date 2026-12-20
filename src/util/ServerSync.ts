@@ -59,8 +59,11 @@ export function enableServerSync(userId: SyncUserId): void {
 	}
 }
 
-/** Opt this device out of server sync and reload with local data only. */
+/** この端末のサーバー同期を無効化し、ローカルデータのみで再読み込みする。 */
 export function disableServerSync(): void {
+	// 無効化によるリロード前に保留中の KV 変更を送信し、以降の監視対象ユーザーを解除する
+	flushPendingKv(true);
+	activeKvUserId = null;
 	try {
 		localStorage.removeItem(ENABLED_STORAGE_KEY);
 	} catch {
@@ -99,8 +102,10 @@ export function getSyncUserId(): SyncUserId {
 	}
 }
 
-/** Select a sync user and reload so every screen re-reads that user's data. */
+/** 同期ユーザーを切り替え、全画面がそのユーザーのデータを再読み込みするようリロードする。 */
 export function setSyncUserId(userId: SyncUserId): void {
+	// ユーザー切り替え前に旧ユーザー向けの保留中 KV 変更を送信する
+	flushPendingKv(true);
 	try {
 		localStorage.setItem(USER_STORAGE_KEY, String(userId));
 	} catch {
@@ -179,23 +184,143 @@ function localKvEntries(): Record<string, string> {
 
 let applyingRemoteKv = false;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let activeKvUserId: SyncUserId | null = null;
+let kvHooksInstalled = false;
+let originalStorageProto: Storage | null = null;
+let originalProtoSetItem: ((key: string, value: string) => void) | null = null;
+let originalProtoRemoveItem: ((key: string) => void) | null = null;
+let inFlightBoxMirror: Promise<void> | null = null;
 const pendingKv = new Map<string, string | null>();
 
-function scheduleKvPush(userId: SyncUserId): void {
+/**
+ * 保留中の KV 変更をデバウンス待ちせず即時サーバーへ送信する。
+ * アンロード・リロード時は keepalive を有効にして送信完了を保つ。
+ * @param keepalive fetch に keepalive: true を付与するかどうか。
+ */
+export function flushPendingKv(keepalive = false): void {
+	if (pushTimer !== null) {
+		clearTimeout(pushTimer);
+		pushTimer = null;
+	}
+	if (pendingKv.size === 0 || activeKvUserId === null) {
+		return;
+	}
+	const userId = activeKvUserId;
+	const entries = Object.fromEntries(pendingKv);
+	pendingKv.clear();
+	requestJson("/kv", {
+		method: "PUT",
+		body: JSON.stringify({ user: userId, entries }),
+		...(keepalive ? { keepalive: true } : {}),
+	}).catch((e: unknown) => {
+		console.error("failed to sync settings", e);
+	});
+}
+
+function scheduleKvPush(): void {
 	if (pushTimer !== null) {
 		clearTimeout(pushTimer);
 	}
 	pushTimer = setTimeout(() => {
-		pushTimer = null;
-		const entries = Object.fromEntries(pendingKv);
-		pendingKv.clear();
-		requestJson("/kv", {
-			method: "PUT",
-			body: JSON.stringify({ user: userId, entries }),
-		}).catch((e: unknown) => {
-			console.error("failed to sync settings", e);
-		});
+		flushPendingKv(false);
 	}, 800);
+}
+
+function handlePageHide(): void {
+	flushPendingKv(true);
+}
+
+function handleVisibilityChange(): void {
+	if (document.visibilityState === "hidden") {
+		flushPendingKv(true);
+	}
+}
+
+/**
+ * localStorage への書き込み監視とページ離脱時のフラッシュリスナーを登録する。
+ * 二重登録や二重ラップを防ぐため一度だけ初期化する。
+ */
+function installKvHooks(): void {
+	if (kvHooksInstalled) {
+		return;
+	}
+	const storageProto = Object.getPrototypeOf(localStorage) as Storage | null;
+	if (storageProto === null) {
+		return;
+	}
+	kvHooksInstalled = true;
+	originalStorageProto = storageProto;
+	// WebIDL の名前付きセッターにより localStorage への直接代入はストレージキー書き込みに
+	// なるため、Storage.prototype をラップして this === localStorage のときだけ監視する
+	const originalGetItem = storageProto.getItem;
+	const originalSetItem = storageProto.setItem;
+	const originalRemoveItem = storageProto.removeItem;
+	originalProtoSetItem = originalSetItem;
+	originalProtoRemoveItem = originalRemoveItem;
+	storageProto.setItem = function (this: Storage, key: string, value: string) {
+		if (
+			this !== localStorage ||
+			applyingRemoteKv ||
+			activeKvUserId === null ||
+			!isSyncedKvKey(key)
+		) {
+			originalSetItem.call(this, key, value);
+			return;
+		}
+		const previous = originalGetItem.call(this, key);
+		originalSetItem.call(this, key, value);
+		if (previous !== value) {
+			pendingKv.set(key, value);
+			scheduleKvPush();
+		}
+	};
+	storageProto.removeItem = function (this: Storage, key: string) {
+		if (
+			this !== localStorage ||
+			applyingRemoteKv ||
+			activeKvUserId === null ||
+			!isSyncedKvKey(key)
+		) {
+			originalRemoveItem.call(this, key);
+			return;
+		}
+		const previous = originalGetItem.call(this, key);
+		originalRemoveItem.call(this, key);
+		if (previous !== null) {
+			pendingKv.set(key, null);
+			scheduleKvPush();
+		}
+	};
+	window.addEventListener("pagehide", handlePageHide);
+	document.addEventListener("visibilitychange", handleVisibilityChange);
+}
+
+/**
+ * テスト用: localStorage フック・イベントリスナー・保留中の KV 状態を完全に初期化する。
+ */
+export function resetKvSyncForTest(): void {
+	if (pushTimer !== null) {
+		clearTimeout(pushTimer);
+		pushTimer = null;
+	}
+	pendingKv.clear();
+	activeKvUserId = null;
+	if (kvHooksInstalled) {
+		if (originalStorageProto !== null) {
+			if (originalProtoSetItem !== null) {
+				originalStorageProto.setItem = originalProtoSetItem;
+			}
+			if (originalProtoRemoveItem !== null) {
+				originalStorageProto.removeItem = originalProtoRemoveItem;
+			}
+		}
+		window.removeEventListener("pagehide", handlePageHide);
+		document.removeEventListener("visibilitychange", handleVisibilityChange);
+		kvHooksInstalled = false;
+		originalStorageProto = null;
+		originalProtoSetItem = null;
+		originalProtoRemoveItem = null;
+	}
 }
 
 /**
@@ -250,22 +375,18 @@ export async function syncTimelineKv(
 		return;
 	}
 
-	const originalSetItem = localStorage.setItem.bind(localStorage);
-	const originalRemoveItem = localStorage.removeItem.bind(localStorage);
-	localStorage.setItem = (key: string, value: string) => {
-		originalSetItem(key, value);
-		if (!applyingRemoteKv && isSyncedKvKey(key)) {
-			pendingKv.set(key, value);
-			scheduleKvPush(userId);
-		}
-	};
-	localStorage.removeItem = (key: string) => {
-		originalRemoveItem(key);
-		if (!applyingRemoteKv && isSyncedKvKey(key)) {
-			pendingKv.set(key, null);
-			scheduleKvPush(userId);
-		}
-	};
+	activeKvUserId = userId;
+	installKvHooks();
+}
+
+/**
+ * 実行中の syncBoxMirror() があれば完了を待つ。
+ * 実行中でなければ即時解決し、失敗時にも reject しない。
+ */
+export async function waitForBoxMirror(): Promise<void> {
+	if (inFlightBoxMirror !== null) {
+		await inFlightBoxMirror;
+	}
 }
 
 /**
@@ -278,29 +399,37 @@ export async function syncTimelineKv(
  * authoritative; otherwise the server box overwrites the local mirror.
  * Failures are non-fatal: the app starts with the local box.
  */
-export async function syncBoxMirror(
+export function syncBoxMirror(
 	userId: SyncUserId = getSyncUserId(),
 ): Promise<void> {
 	if (!isServerSyncActive()) {
-		return;
+		return Promise.resolve();
 	}
-	try {
-		const api = new HttpBoxApi(userId);
-		const { items, needsInit } = await api.getBoxItems();
-		if (needsInit) {
-			const local = readLocalBoxEntries();
-			if (local.length > 0) {
-				await api.addBoxItems(local);
+	const promise = (async () => {
+		try {
+			const api = new HttpBoxApi(userId);
+			const { items, needsInit } = await api.getBoxItems();
+			if (needsInit) {
+				const local = readLocalBoxEntries();
+				if (local.length > 0) {
+					await api.addBoxItems(local);
+				}
+				return;
 			}
-			return;
+			localStorage.setItem(
+				"PstPokeBox",
+				JSON.stringify(items.map((x) => x.data)),
+			);
+		} catch (e) {
+			console.error("failed to sync box; using local box", e);
 		}
-		localStorage.setItem(
-			"PstPokeBox",
-			JSON.stringify(items.map((x) => x.data)),
-		);
-	} catch (e) {
-		console.error("failed to sync box; using local box", e);
-	}
+	})().finally(() => {
+		if (inFlightBoxMirror === promise) {
+			inFlightBoxMirror = null;
+		}
+	});
+	inFlightBoxMirror = promise;
+	return promise;
 }
 
 function readLocalBoxEntries(): string[] {

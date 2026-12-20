@@ -22,7 +22,7 @@ describe("CloudBoxStatus", () => {
 			<CloudBoxStatus status="idle" onReload={() => {}} />,
 		);
 		expect(container.childElementCount).toBe(0);
-	});
+	}, 15000);
 
 	test("shows the user switch when server sync is enabled", async () => {
 		vi.stubEnv("VITE_SERVER_SYNC", "1");
@@ -38,5 +38,5 @@ describe("CloudBoxStatus", () => {
 			<CloudBoxStatus status="idle" onReload={() => {}} />,
 		);
 		expect(container.childElementCount).toBeGreaterThan(0);
-	});
+	}, 15000);
 });

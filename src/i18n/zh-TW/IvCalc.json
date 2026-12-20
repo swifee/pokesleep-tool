@@ -349,5 +349,6 @@
 	"disable server sync": "Disable server sync",
 	"server sync enable notice": "Enable server sync on this device? Choose a user. If the server has no data for that user yet, this device's box and settings become the server data.",
 	"server sync overwrite confirm": "The server already has data for this user. Enabling sync will overwrite this device's local box and settings with the server data. Continue?",
-	"server sync unavailable": "Could not reach the sync server. Sync was not enabled."
+	"server sync unavailable": "Could not reach the sync server. Sync was not enabled.",
+	"sync server unavailable; using local box": "無法連線同步伺服器，正在使用本機盒子。"
 }

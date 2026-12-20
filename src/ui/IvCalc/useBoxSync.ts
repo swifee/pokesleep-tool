@@ -9,6 +9,7 @@ import {
 	HttpBoxApi,
 	isServerSyncActive,
 	type SyncUserId,
+	waitForBoxMirror,
 } from "../../util/ServerSync";
 import type { BoxStatus, IvAction } from "./IvState";
 
@@ -68,9 +69,16 @@ export function useBoxSync(
 					? new RemoteBoxRepository(new HttpBoxApi(userId))
 					: new LocalBoxRepository();
 		repoRef.current = { userId, repo };
-		repo
-			.load()
-			.then(async ({ items, needsInit }) => {
+		const loadBox = async () => {
+			// 起動時の初期ミラー同期がタイムアウト後に実行中なら完了を待ち、重複インポートを防ぐ
+			if (isServerSyncActive()) {
+				await waitForBoxMirror();
+				if (cancelled) {
+					return;
+				}
+			}
+			try {
+				const { items, needsInit } = await repo.load();
 				if (cancelled) {
 					return;
 				}
@@ -89,8 +97,7 @@ export function useBoxSync(
 						});
 					}
 				}
-			})
-			.catch(async (e: unknown) => {
+			} catch (e: unknown) {
 				// Server unreachable: fall back to the local box so the app
 				// stays usable. Changes are saved locally only.
 				console.error(e);
@@ -113,7 +120,9 @@ export function useBoxSync(
 						dispatch({ type: "boxLoadFailed" });
 					}
 				}
-			});
+			}
+		};
+		void loadBox();
 		return () => {
 			cancelled = true;
 		};
