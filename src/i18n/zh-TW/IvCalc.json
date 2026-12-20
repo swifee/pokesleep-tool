@@ -343,6 +343,8 @@
 	"total": "合計",
 	"sometimes": "有時候",
 	"select subskill at level xxx": "請選擇 <level/> 的副技能",
+	"server sync": "Server sync",
+	"server sync current user": "Current user: {{user}}",
 	"enable server sync": "Enable server sync",
 	"disable server sync": "Disable server sync",
 	"server sync enable notice": "Enable server sync on this device? Choose a user. If the server has no data for that user yet, this device's box and settings become the server data.",

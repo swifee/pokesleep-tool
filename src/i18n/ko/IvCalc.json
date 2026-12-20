@@ -344,6 +344,8 @@
 	"total": "합계",
 	"sometimes": "가끔",
 	"select subskill at level xxx": "<level/>의 서브 스킬을 선택해주세요",
+	"server sync": "Server sync",
+	"server sync current user": "Current user: {{user}}",
 	"enable server sync": "Enable server sync",
 	"disable server sync": "Disable server sync",
 	"server sync enable notice": "Enable server sync on this device? Choose a user. If the server has no data for that user yet, this device's box and settings become the server data.",
