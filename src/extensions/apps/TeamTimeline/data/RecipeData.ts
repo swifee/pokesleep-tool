@@ -2,12 +2,12 @@ import type { CookingCategory, RecipeDefinition } from "../types/CookingTypes";
 
 /**
  * 全レシピのマスターデータ。
- * カレー・シチュー(curry): 23品、サラダ(salad): 25品、デザート・ドリンク(dessert): 23品
- * 合計 71 レシピ。
+ * カレー・シチュー(curry): 24品、サラダ(salad): 27品、デザート・ドリンク(dessert): 27品
+ * 合計 78 レシピ。
  */
 export const RECIPES: readonly RecipeDefinition[] = [
 	// ========================================================================
-	// カレー・シチュー (curry) - 23 recipes
+	// カレー・シチュー (curry) - 24 recipes
 	// ========================================================================
 	{
 		name: "specialAppleCurry",
@@ -227,8 +227,20 @@ export const RECIPES: readonly RecipeDefinition[] = [
 		recipeBonus: 0.78,
 	},
 
+	{
+		name: "bounceCurryUdon",
+		category: "curry",
+		ingredients: [
+			{ name: "ginger", count: 39 },
+			{ name: "mushroom", count: 31 },
+			{ name: "herb", count: 22 },
+			{ name: "sausage", count: 20 },
+		],
+		recipeBonus: 0.78,
+	},
+
 	// ========================================================================
-	// サラダ (salad) - 25 recipes
+	// サラダ (salad) - 27 recipes
 	// ========================================================================
 	{
 		name: "specialAppleSalad",
@@ -483,8 +495,20 @@ export const RECIPES: readonly RecipeDefinition[] = [
 		recipeBonus: 0.61,
 	},
 
+	{
+		name: "grassKnotSaladWrap",
+		category: "salad",
+		ingredients: [
+			{ name: "nuts", count: 30 },
+			{ name: "avocado", count: 22 },
+			{ name: "ginger", count: 36 },
+			{ name: "tomato", count: 33 },
+		],
+		recipeBonus: 0.82,
+	},
+
 	// ========================================================================
-	// デザート・ドリンク (dessert) - 23 recipes
+	// デザート・ドリンク (dessert) - 27 recipes
 	// ========================================================================
 	{
 		name: "mooMooHotMilk",
@@ -705,6 +729,46 @@ export const RECIPES: readonly RecipeDefinition[] = [
 			{ name: "oil", count: 14 },
 		],
 		recipeBonus: 0.35,
+	},
+	{
+		name: "neroliRestorativeTea",
+		category: "dessert",
+		ingredients: [
+			{ name: "apple", count: 15 },
+			{ name: "ginger", count: 11 },
+			{ name: "mushroom", count: 9 },
+		],
+		recipeBonus: 0.25,
+	},
+	{
+		name: "steadfastGingerCookies",
+		category: "dessert",
+		ingredients: [
+			{ name: "cacao", count: 5 },
+			{ name: "egg", count: 4 },
+			{ name: "honey", count: 14 },
+			{ name: "ginger", count: 12 },
+		],
+		recipeBonus: 0.25,
+	},
+	{
+		name: "hustleProteinSmoothie",
+		category: "dessert",
+		ingredients: [
+			{ name: "soy", count: 15 },
+			{ name: "cacao", count: 8 },
+		],
+		recipeBonus: 0.205,
+	},
+	{
+		name: "sweetScentChocolateCake",
+		category: "dessert",
+		ingredients: [
+			{ name: "cacao", count: 8 },
+			{ name: "milk", count: 7 },
+			{ name: "honey", count: 9 },
+		],
+		recipeBonus: 0.205,
 	},
 ] satisfies readonly RecipeDefinition[];
 
