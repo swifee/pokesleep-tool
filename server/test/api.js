@@ -86,7 +86,7 @@ test("users are seeded and can be renamed", async () => {
 test("box starts with needsInit and POST initializes it", async () => {
 	const before1 = await request(base, "GET", "/api/box?user=1");
 	assert.equal(before1.status, 200);
-	assert.deepEqual(before1.json, { items: [], needsInit: true });
+	assert.deepEqual(before1.json, { items: [], needsInit: true, version: 0 });
 
 	const created = await request(base, "POST", "/api/box/items", {
 		body: { user: 1, data: ["pokemon-a", "pokemon-b"] },
@@ -104,7 +104,7 @@ test("box starts with needsInit and POST initializes it", async () => {
 
 	// The other user is untouched.
 	const user2 = await request(base, "GET", "/api/box?user=2");
-	assert.deepEqual(user2.json, { items: [], needsInit: true });
+	assert.deepEqual(user2.json, { items: [], needsInit: true, version: 0 });
 });
 
 test("empty POST marks the box initialized", async () => {
@@ -115,7 +115,7 @@ test("empty POST marks the box initialized", async () => {
 	assert.deepEqual(created.json.ids, []);
 
 	const box = await request(base, "GET", "/api/box?user=2");
-	assert.deepEqual(box.json, { items: [], needsInit: false });
+	assert.deepEqual(box.json, { items: [], needsInit: false, version: 1 });
 });
 
 test("box update, and unknown id rejects the whole update", async () => {
@@ -168,7 +168,7 @@ test("box delete is logical and ignores unknown ids", async () => {
 
 test("kv put/get/delete and initialized flag", async () => {
 	const initial = await request(base, "GET", "/api/kv?user=1");
-	assert.deepEqual(initial.json, { entries: {}, initialized: false });
+	assert.deepEqual(initial.json, { entries: {}, meta: {}, initialized: false });
 
 	const put = await request(base, "PUT", "/api/kv", {
 		body: { user: 1, entries: { timeline: "settings-1", memo: "hello" } },
@@ -176,10 +176,13 @@ test("kv put/get/delete and initialized flag", async () => {
 	assert.equal(put.status, 200);
 
 	const afterPut = await request(base, "GET", "/api/kv?user=1");
-	assert.deepEqual(afterPut.json, {
-		entries: { timeline: "settings-1", memo: "hello" },
-		initialized: true,
+	assert.deepEqual(afterPut.json.entries, {
+		timeline: "settings-1",
+		memo: "hello",
 	});
+	assert.equal(afterPut.json.initialized, true);
+	assert.equal(afterPut.json.meta.timeline.version, 1);
+	assert.equal(typeof afterPut.json.meta.timeline.updatedAt, "string");
 
 	const remove = await request(base, "PUT", "/api/kv", {
 		body: { user: 1, entries: { memo: null, timeline: null } },
@@ -187,7 +190,84 @@ test("kv put/get/delete and initialized flag", async () => {
 	assert.equal(remove.status, 200);
 
 	const afterRemove = await request(base, "GET", "/api/kv?user=1");
-	assert.deepEqual(afterRemove.json, { entries: {}, initialized: false });
+	assert.deepEqual(afterRemove.json, {
+		entries: {},
+		meta: {},
+		initialized: false,
+	});
+});
+
+test("conditional kv write rejects stale baseVersion", async () => {
+	// Server value at version 1.
+	await request(base, "PUT", "/api/kv", {
+		body: { user: 1, entries: { guard: "server-v1" } },
+	});
+	// A stale device that last saw version 0 tries to overwrite with an
+	// older edit: rejected as a conflict, server value kept.
+	const stale = await request(base, "PUT", "/api/kv", {
+		body: {
+			user: 1,
+			entries: {
+				guard: {
+					value: "stale-local",
+					baseVersion: 0,
+					clientUpdatedAt: "2000-01-01T00:00:00.000Z",
+				},
+			},
+		},
+	});
+	assert.equal(stale.status, 200);
+	assert.equal(stale.json.ok, false);
+	assert.equal(stale.json.conflicts.length, 1);
+	assert.equal(stale.json.conflicts[0].value, "server-v1");
+	const afterStale = await request(base, "GET", "/api/kv?user=1");
+	assert.equal(afterStale.json.entries.guard, "server-v1");
+
+	// Matching baseVersion applies.
+	const fresh = await request(base, "PUT", "/api/kv", {
+		body: {
+			user: 1,
+			entries: {
+				guard: {
+					value: "server-v2",
+					baseVersion: 1,
+					clientUpdatedAt: new Date().toISOString(),
+				},
+			},
+		},
+	});
+	assert.equal(fresh.json.ok, true);
+	assert.equal(fresh.json.applied.guard.version, 2);
+
+	// A newer client edit wins even with a stale baseVersion.
+	const newer = await request(base, "PUT", "/api/kv", {
+		body: {
+			user: 1,
+			entries: {
+				guard: {
+					value: "newer-local",
+					baseVersion: 1,
+					clientUpdatedAt: "2999-01-01T00:00:00.000Z",
+				},
+			},
+		},
+	});
+	assert.equal(newer.json.ok, true);
+	const afterNewer = await request(base, "GET", "/api/kv?user=1");
+	assert.equal(afterNewer.json.entries.guard, "newer-local");
+
+	// Agent API: baseVersion mismatch is a 409.
+	const agentConflict = await request(
+		base,
+		"PUT",
+		"/api/agent/kv/guard?user=1",
+		{
+			headers: agentHeaders,
+			body: { user: 1, value: "agent-stale", baseVersion: 1 },
+		},
+	);
+	assert.equal(agentConflict.status, 409);
+	assert.equal(agentConflict.json.current.value, "newer-local");
 });
 
 test("validation errors", async () => {

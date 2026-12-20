@@ -240,7 +240,13 @@ describe("syncTimelineKv", () => {
 		expect(getPutCalls()).toHaveLength(1);
 		expect(JSON.parse(String(getPutCalls()[0][1]?.body))).toEqual({
 			user: 1,
-			entries: { PstTeamTimelineTeamSetsV1: "changed" },
+			entries: {
+				PstTeamTimelineTeamSetsV1: {
+					value: "changed",
+					baseVersion: 0,
+					clientUpdatedAt: expect.any(String),
+				},
+			},
 		});
 	});
 
@@ -259,7 +265,13 @@ describe("syncTimelineKv", () => {
 		expect(getPutCalls()[0][1]?.keepalive).toBe(true);
 		expect(JSON.parse(String(getPutCalls()[0][1]?.body))).toEqual({
 			user: 1,
-			entries: { PstStrenghParam: "v1" },
+			entries: {
+				PstStrenghParam: {
+					value: "v1",
+					baseVersion: 0,
+					clientUpdatedAt: expect.any(String),
+				},
+			},
 		});
 
 		// デバウンスタイマーが既にキャンセルされていること
@@ -316,7 +328,13 @@ describe("syncTimelineKv", () => {
 		expect(getPutCalls()[0][1]?.keepalive).toBe(true);
 		expect(JSON.parse(String(getPutCalls()[0][1]?.body))).toEqual({
 			user: 1,
-			entries: { PstStrenghParam: "before-switch" },
+			entries: {
+				PstStrenghParam: {
+					value: "before-switch",
+					baseVersion: 0,
+					clientUpdatedAt: expect.any(String),
+				},
+			},
 		});
 
 		localStorage.setItem("PstStrenghParam", "before-disable");
@@ -325,13 +343,103 @@ describe("syncTimelineKv", () => {
 		expect(getPutCalls()[1][1]?.keepalive).toBe(true);
 		expect(JSON.parse(String(getPutCalls()[1][1]?.body))).toEqual({
 			user: 1,
-			entries: { PstStrenghParam: "before-disable" },
+			entries: {
+				PstStrenghParam: {
+					value: "before-disable",
+					baseVersion: 0,
+					clientUpdatedAt: expect.any(String),
+				},
+			},
 		});
 
 		// 無効化後の書き込みはキューに積まれないこと
 		localStorage.setItem("PstStrenghParam", "after-disable");
 		vi.advanceTimersByTime(1000);
 		expect(getPutCalls()).toHaveLength(2);
+	});
+
+	test("stale local settings do not overwrite newer server settings", async () => {
+		// This device last synced version 1 and edited based on it, but the
+		// server is already at version 2 with a newer timestamp.
+		localStorage.setItem("PstTeamTimelineCookingSettings", "stale-local");
+		localStorage.setItem(
+			"PstSyncKvMeta",
+			JSON.stringify({
+				PstTeamTimelineCookingSettings: {
+					version: 1,
+					updatedAt: "2026-12-20T00:00:00.000Z",
+					localUpdatedAt: "2026-12-20T01:00:00.000Z",
+				},
+			}),
+		);
+		const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+		mockFetch(() => ({
+			entries: { PstTeamTimelineCookingSettings: "newer-server" },
+			meta: {
+				PstTeamTimelineCookingSettings: {
+					version: 2,
+					updatedAt: "2026-12-20T02:00:00.000Z",
+				},
+			},
+			initialized: true,
+		}));
+		await syncTimelineKv(1);
+		expect(localStorage.getItem("PstTeamTimelineCookingSettings")).toBe(
+			"newer-server",
+		);
+		expect(alertSpy).toHaveBeenCalled();
+		alertSpy.mockRestore();
+	});
+
+	test("newer local edit is kept and pushed conditionally", async () => {
+		vi.useFakeTimers();
+		localStorage.setItem("PstTeamTimelineCookingSettings", "newer-local");
+		localStorage.setItem(
+			"PstSyncKvMeta",
+			JSON.stringify({
+				PstTeamTimelineCookingSettings: {
+					version: 1,
+					updatedAt: "2026-12-20T00:00:00.000Z",
+					localUpdatedAt: "2026-12-20T03:00:00.000Z",
+				},
+			}),
+		);
+		const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+		const fetchMock = mockFetch((_url, init) => {
+			if (init?.method === "PUT") {
+				return { ok: true, applied: {}, conflicts: [] };
+			}
+			return {
+				entries: { PstTeamTimelineCookingSettings: "older-server" },
+				meta: {
+					PstTeamTimelineCookingSettings: {
+						version: 2,
+						updatedAt: "2026-12-20T02:00:00.000Z",
+					},
+				},
+				initialized: true,
+			};
+		});
+		await syncTimelineKv(1);
+		expect(localStorage.getItem("PstTeamTimelineCookingSettings")).toBe(
+			"newer-local",
+		);
+		vi.advanceTimersByTime(800);
+		const putCalls = fetchMock.mock.calls.filter(
+			([, init]) => init?.method === "PUT",
+		);
+		expect(putCalls).toHaveLength(1);
+		expect(JSON.parse(String(putCalls[0][1]?.body))).toEqual({
+			user: 1,
+			entries: {
+				PstTeamTimelineCookingSettings: {
+					value: "newer-local",
+					baseVersion: 2,
+					clientUpdatedAt: "2026-12-20T03:00:00.000Z",
+				},
+			},
+		});
+		alertSpy.mockRestore();
 	});
 });
 
