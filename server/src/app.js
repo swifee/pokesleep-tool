@@ -141,8 +141,24 @@ function validateKvEntries(value) {
 	const entries = Object.entries(value);
 	for (const [key, v] of entries) {
 		validateKvKey(key);
-		if (v !== null && typeof v !== "string") {
-			throw badRequest("entries values must be strings or null");
+		if (v === null || typeof v === "string") {
+			continue;
+		}
+		// Conditional write: { value, baseVersion, clientUpdatedAt }.
+		// The write is applied only when the server version still equals
+		// baseVersion (or the client edit is newer than the server value),
+		// so a stale device cannot overwrite newer settings.
+		if (
+			typeof v !== "object" ||
+			Array.isArray(v) ||
+			(v.value !== null && typeof v.value !== "string") ||
+			!Number.isInteger(v.baseVersion) ||
+			v.baseVersion < 0 ||
+			(v.clientUpdatedAt !== undefined && typeof v.clientUpdatedAt !== "string")
+		) {
+			throw badRequest(
+				"entries values must be strings, null, or {value, baseVersion}",
+			);
 		}
 	}
 	return entries;
@@ -181,15 +197,16 @@ function getBox(db, userId, { withUpdatedAt }) {
 		)
 		.all(userId);
 	const state = db
-		.prepare("SELECT initialized FROM box_state WHERE user_id = ?")
+		.prepare("SELECT initialized, version FROM box_state WHERE user_id = ?")
 		.get(userId);
 	const initialized = state !== undefined && state.initialized !== 0;
+	const version = state === undefined ? 0 : Number(state.version);
 	const items = rows.map((row) =>
 		withUpdatedAt
 			? { id: row.id, data: row.data, updatedAt: row.updated_at }
 			: { id: row.id, data: row.data },
 	);
-	return { items, needsInit: !initialized && items.length === 0 };
+	return { items, needsInit: !initialized && items.length === 0, version };
 }
 
 function bumpBoxState(db, userId) {
@@ -285,13 +302,20 @@ function deleteBoxItems(db, actor, userId, ids) {
 
 function getAllKv(db, userId) {
 	const rows = db
-		.prepare("SELECT key, value FROM kv_store WHERE user_id = ?")
+		.prepare(
+			"SELECT key, value, version, updated_at FROM kv_store WHERE user_id = ?",
+		)
 		.all(userId);
 	const entries = {};
+	const meta = {};
 	for (const row of rows) {
 		entries[row.key] = row.value;
+		meta[row.key] = {
+			version: Number(row.version),
+			updatedAt: row.updated_at,
+		};
 	}
-	return { entries, initialized: rows.length > 0 };
+	return { entries, meta, initialized: rows.length > 0 };
 }
 
 function upsertKv(db, userId, key, value) {
@@ -313,17 +337,49 @@ function upsertKv(db, userId, key, value) {
 }
 
 function putKvEntries(db, actor, userId, entries) {
+	const applied = {};
+	const conflicts = [];
 	if (entries.length === 0) {
-		return;
+		return { applied, conflicts };
 	}
 	withTransaction(db, () => {
-		for (const [key, value] of entries) {
+		const appliedKeys = [];
+		for (const [key, entry] of entries) {
+			const conditional =
+				entry !== null && typeof entry === "object" ? entry : null;
+			const value = conditional ? conditional.value : entry;
+			if (conditional) {
+				const current = getKvKey(db, userId, key);
+				const clientNewer =
+					typeof conditional.clientUpdatedAt === "string" &&
+					current.updatedAt !== null &&
+					conditional.clientUpdatedAt > current.updatedAt;
+				if (current.version !== conditional.baseVersion && !clientNewer) {
+					// The server value moved on since this device loaded it:
+					// keep the newer server value and report the conflict
+					// instead of silently overwriting it with a stale edit.
+					conflicts.push(current);
+					continue;
+				}
+			}
 			upsertKv(db, userId, key, value);
+			appliedKeys.push(key);
+			const after = getKvKey(db, userId, key);
+			applied[key] = {
+				version: after.version,
+				updatedAt: after.updatedAt,
+			};
 		}
-		writeLog(db, actor, "kv.put", userId, {
-			keys: entries.map(([key]) => key),
-		});
+		if (appliedKeys.length > 0) {
+			writeLog(db, actor, "kv.put", userId, { keys: appliedKeys });
+		}
+		if (conflicts.length > 0) {
+			writeLog(db, actor, "kv.conflict", userId, {
+				keys: conflicts.map((c) => c.key),
+			});
+		}
 	});
+	return { applied, conflicts };
 }
 
 function getKvKey(db, userId, key) {
@@ -485,8 +541,16 @@ function defineRoutes(db) {
 				const body = await readJsonBody(req);
 				const userId = parseUserFromBody(db, body);
 				const entries = validateKvEntries(body.entries);
-				putKvEntries(db, "user", userId, entries);
-				return { status: 200, body: { ok: true } };
+				const { applied, conflicts } = putKvEntries(
+					db,
+					"user",
+					userId,
+					entries,
+				);
+				return {
+					status: 200,
+					body: { ok: conflicts.length === 0, applied, conflicts },
+				};
 			},
 		},
 		// Agent API (Bearer auth is checked before routing).
@@ -537,6 +601,18 @@ function defineRoutes(db) {
 					(body.value !== null && typeof body.value !== "string")
 				) {
 					throw badRequest("value must be a string or null");
+				}
+				if (body.baseVersion !== undefined) {
+					if (!Number.isInteger(body.baseVersion) || body.baseVersion < 0) {
+						throw badRequest("baseVersion must be a non-negative integer");
+					}
+					const current = getKvKey(db, userId, key);
+					if (current.version !== body.baseVersion) {
+						return {
+							status: 409,
+							body: { error: "version conflict", current },
+						};
+					}
 				}
 				return {
 					status: 200,

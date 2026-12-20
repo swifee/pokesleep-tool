@@ -547,7 +547,18 @@
 			"weekday fri": "金曜",
 			"weekday sat": "土曜",
 			"include pity proc": "スキル連続不発天井を考慮",
-			"pity proc note": "最後のスキル発動から一定回数連続で不発だったとき、次のおてつだいでメインスキルが必ず発動します。"
+			"pity proc note": "最後のスキル発動から一定回数連続で不発だったとき、次のおてつだいでメインスキルが必ず発動します。",
+			"quick pattern title": "名前付きパターン",
+			"quick pattern none": "パターンを選択",
+			"quick pattern load": "読み込む",
+			"quick pattern rename": "名前変更",
+			"quick pattern delete": "削除",
+			"quick pattern name placeholder": "パターン名（例: ホリデー2026 サラダ氷×3）",
+			"quick pattern save": "現在の設定を保存",
+			"quick pattern note": "メンバー・起用率と条件（フィールド、イベント、好みのきのみ、料理、初期食材など）をまとめて保存します。同じ名前で保存すると上書きします。",
+			"quick pattern load confirm": "パターン「{{name}}」を読み込みます。現在のメンバーと条件は置き換えられます。よろしいですか？",
+			"quick pattern delete confirm": "パターン「{{name}}」を削除します。よろしいですか？",
+			"quick pattern rename prompt": "新しい名前"
 		},
 		"rp collection": "食材確率・スキル確率については、RP Collection の情報を参照しています。",
 		"movie detail": "チャンネル登録・高評価・コメント・ハイプなどいただけると励みになります！",
@@ -555,7 +566,6 @@
 		"relativetime": "RT: {{val, relativetime}}",
 		"short num unit": "万",
 		"short num unit digits": "4",
-
 		"how to use": "つかいかた",
 		"about": "このツールについて",
 		"sleep score table": "睡眠スコア表",
@@ -592,7 +602,6 @@
 		"aim dozing": "定期的に振動があるときに「$t(dozing)」と判定されます。枕の近くに計測デバイスを置くと取りやすくなります。意図的に狙う場合は、計測デバイスに1分に1回の頻度で軽めの振動を与えてください。",
 		"aim snoozing": "適度に寝返りを打つと「$t(snoozing)」と判定されます。意図的に狙う場合は、10分に1回の頻度で軽めの振動を与えてください。",
 		"aim slumbering": "振動が少ないときに「$t(slumbering)」と判定されます。計測デバイスを遠い場所に置くと取りやすくなります。意図的に狙う場合は、なるべく振動を与えないようにしつつ、6時間に1回は振動を与えてください。",
-
 		"settings": "設定",
 		"change language": "言語切り替え",
 		"custom icon": "カスタム アイコン",
@@ -603,7 +612,6 @@
 		"custom icon invalid url": "http:// または https:// から始まる必要があります。",
 		"custom icon id not found": "@ID1@、@ID2@、@ID3@、@ID4@ のいずれかを含んでいる必要があります。",
 		"custom icon invalid message": "カスタム アイコンが正しい値ではありません。空にするか、正しい値を設定してください。",
-
 		"close": "閉じる",
 		"cancel": "キャンセル",
 		"clear": "クリア",
@@ -614,7 +622,6 @@
 		"duplicate": "複製",
 		"delete": "削除",
 		"share": "共有",
-
 		"details": "詳細",
 		"research area": "フィールド",
 		"strength": "総エナジー",
@@ -646,7 +653,6 @@
 		"expert ing effect": "食材+1",
 		"expert ing effect2": "(食材とくい時々+2)",
 		"expert skill effect": "スキル 1.25倍",
-
 		"none": "なし",
 		"cresselia on your team": "クレセリアを編成",
 		"sleep twice": "分割睡眠する",
@@ -669,10 +675,8 @@
 		"dozing": "うとうとタイプ",
 		"snoozing": "すやすやタイプ",
 		"slumbering": "ぐっすりタイプ",
-
 		"first sleep": "1回目睡眠",
 		"second sleep": "2回目睡眠",
-
 		"pwa notice": "{{app}}をホーム画面に追加して、アプリとして開けるようにしてみませんか？",
 		"add to home screen": "ホーム画面に追加",
 		"later": "またあとで",
@@ -682,11 +686,9 @@
 		"push share icon": "Safari の下側にある <share/> を押す。 (見つけられないときは、このポップアップを閉じてから上にスクロールしてみてください)",
 		"select add to home screen": "[ホーム画面に追加 <add/>] をメニューから選ぶ。",
 		"copied": "クリップボードにコピーしました。",
-
 		"rp": "SP",
 		"strength2": "エナジー",
 		"rating": "個体評価",
-
 		"go to strength tab to show the current condition values": "現在の条件でのエナジー、食材数、スキル回数を表示するには、[$t(strength2)] タブに移動してください。",
 		"strength, ingredients, skill count": "エナジー、食材数、スキル回数",
 		"the amount under the following condition": "次の条件のときの量を表示しています。",
@@ -736,7 +738,6 @@
 		"high chance": "高め",
 		"additional candy": "追加のアメ取得確率",
 		"additional candy description": "追加のアメを取得する確率 ($t(skill level)6以降)",
-
 		"box": "ボックス",
 		"parameter": "パラメーター",
 		"add to box": "ボックスに追加",
@@ -749,7 +750,6 @@
 		"no pokemon found": "条件にマッチするポケモンが見つかりませんでした。",
 		"no ingredient": "食材を拾わない設定になっています。",
 		"no skill": "スキルを発生しない設定になっています。",
-
 		"export message1": "ボックス内のポケモン情報はブラウザー上に保存されているため、別の環境には引き継がれません。",
 		"export message2": "別の環境にボックス内のポケモンを移すには、次のデータを移行先の環境でインポートしてください。",
 		"export notice": "ボックス内のポケモンデータは定期的にエクスポートすることをお勧めします。",
@@ -759,11 +759,9 @@
 		"import message": "エクスポートしたデータをペーストして、[インポート] ボタンを押してください。",
 		"failed to import": "インポートできませんでした。",
 		"imported N pokemon": "{{n}} 件のポケモンをインポートしました。",
-
 		"delete all": "すべて削除",
 		"delete all message": "ボックス内のポケモンをすべて削除してよいですか？",
 		"deleted all pokemon": "ボックス内のポケモンをすべて削除しました。",
-
 		"period": "期間",
 		"1hour": "1時間",
 		"3hours": "3時間",
@@ -855,7 +853,6 @@
 		"recipe bonus help": "よく作る料理のレシピボーナスを指定してください。基本的には、料理のレシピボーナスは食材数によって変わりますが、一部のレシピは食材数よりも多いボーナス値となっています。詳しいボーナス値は <raenonx>レシピ一覧 (RaenonX)</raenonx> をご覧ください。",
 		"recipe strength help": "この設定値は、食材をエナジー量に換算するために利用します。エナジー換算時には、食材の 8 割がレシピに利用されて、2 割が余剰食材として利用されるものと仮定して計算します。",
 		"recipe bonus list": "https://pks.raenonx.cc/ja/meal",
-
 		"sleep score": "睡眠スコア",
 		"help efficiency": "おてつだい効率",
 		"full inventory while sleeping (short)": "夜間所持あふれ",
@@ -872,7 +869,6 @@
 		"always 81%+": "常に81%以上",
 		"charge energy not implemented": "現在、げんきチャージSによるげんき回復は考慮されていません。",
 		"berry juice assumption": "きのみジュース取得確率は RaenonX の暫定値 (20%) を利用しています。",
-
 		"help yield": "$t(berry)$t(ingredient)数",
 		"help yield description": "おてつだい{{n}}回で拾う「$t(berry)・$t(ingredient)」の平均個数。",
 		"helps for cap": "最大貯め必要$t(help count)",
@@ -881,7 +877,6 @@
 		"required helper boost description": "999 個まで$t(berry)・$t(ingredient)を貯めるために必要な$t(skills.Helper Boost)のおおよその発動回数 ($t(sneaky snacking)になってからの$t(skill count))。",
 		"different species": "異なる種類の同タイプポケモン数",
 		"helps per skill": "スキル1回の$t(help count)",
-
 		"pokemon": "ポケモン",
 		"level": "レベル",
 		"name": "名前",
@@ -920,17 +915,14 @@
 		"before this time": "今回より前",
 		"this time": "今回",
 		"after this time": "今回より後",
-
 		"evolved once": "1回進化",
 		"evolved twice": "2回進化",
 		"not evolved": "直ゲット",
-
 		"200 hours-": "200時間未満",
 		"200 hours+": "200～500時間",
 		"500 hours+": "500～1000時間",
 		"1000 hours+": "1000～2000時間",
 		"2000 hours+": "2000時間以上",
-
 		"exp to go1": "あと EXP",
 		"exp to go2": "",
 		"simple": "かんたん",
@@ -952,14 +944,12 @@
 		"every day": "毎日",
 		"mini candy boost": "ミニ",
 		"normal candy boost": "ホリデー",
-
 		"turn candy": "アメ変換表",
 		"required candy": "必要なアメ",
 		"handy candy": "ばんのうアメ",
 		"type candy": "タイプのアメ",
 		"sufficient candy": "ポケモンのアメは足りています。ばんのうアメ・タイプのアメを使う必要はありません。",
 		"insufficient n candy": "アメが {{n}} 個足りません。",
-
 		"strength of x": "{{x}}のエナジー",
 		"helping bonus addition": "$t(subskill.Helping Bonus)の効果",
 		"helping bonus addition label": "[$t(subskill.Helping Bonus)]による$t(other team member)の$t(strength2)増加分を$t(total strength)に含める",
@@ -1002,11 +992,9 @@
 			"not triggered": "この設定ではメインスキルは発動しません。",
 			"unknown": "メインスキルはまだ判明していません。"
 		},
-
 		"rate subskill and nature": "サブスキル・性格の評価値",
 		"rating detail1": "サブスキルと性格の傾向を 100 点満点で評価します。たとえば、「きのみ」の場合、きのみを一番多く拾うサブスキル・性格を 100 点とします。入力された性格・サブスキル構成で拾う「きのみ」の量が、100点に比べて何 % の量になるかで点数を算出します。",
 		"rating detail2": "きのみ得意のポケモンの場合は、きのみの点数が高いことが望ましく、スキル得意のポケモンは、スキルの点数が高いことが望ましいといえます。ただし、評価には次の情報は利用していないため、簡単な点数付けだと理解ください: ポケモンの種類、食材構成、スキルレベル、一部サブスキル (ボーナス系・所持数)、一部せいかく (EXP・げんき)。",
-
 		"on": "ON",
 		"off": "OFF",
 		"evolve": "進化",
@@ -1027,16 +1015,13 @@
 		"total strength": "合計エナジー",
 		"skill count": "スキル回数",
 		"total": "合計",
-
 		"select subskill at level xxx": "<level/> のサブスキルを選択してください",
-
 		"about1": "このツールは非公式のツールであり、<profile>nitoyon</profile> が個人で開発しています。",
 		"profile": "http://tech.nitoyon.com/ja/about/",
 		"x username": "nitoyon",
 		"about2": "改善要望・不具合報告は、X (twitter) の <x>@nitoyon</x> または <github>GitHub</github> までお願いします。",
 		"about3": "利用しているデータは「<wiki>ポケモンスリープ攻略・検証Wiki</wiki>」「<rp>RP collection project</rp>」「<raenonx>RaenonX</raenonx>」を参照しています。",
 		"about4": "食材のアイコンは、ちゃんりわさんが作成してくれました。",
-
 		"skills": {
 			"Ingredient Magnet S": "食材ゲットS",
 			"Ingredient Magnet S (Plus)": "プラス (食材ゲットS)",
@@ -1074,7 +1059,6 @@
 			"Versatile": "オールマイティー",
 			"unknown": "(不明)"
 		},
-
 		"subskill": {
 			"Gold colored": "金色サブスキル",
 			"Berry Finding S": "きのみの数S",
@@ -1083,29 +1067,23 @@
 			"Helping Bonus": "おてつだいボーナス",
 			"Research EXP Bonus": "リサーチEXPボーナス",
 			"Sleep EXP Bonus": "睡眠EXPボーナス",
-
 			"Skill Level Up": "スキルレベルアップ",
 			"Skill Level Up M": "スキルレベルアップM",
 			"Skill Level Up S": "スキルレベルアップS",
-
 			"Skill Trigger": "スキル確率アップ",
 			"Skill Trigger M": "スキル確率アップM",
 			"Skill Trigger S": "スキル確率アップS",
-
 			"Helping Speed": "おてつだいスピード",
 			"Helping Speed M": "おてつだいスピードM",
 			"Helping Speed S": "おてつだいスピードS",
-
 			"Ingredient Finder": "食材確率アップ",
 			"Ingredient Finder M": "食材確率アップM",
 			"Ingredient Finder S": "食材確率アップS",
-
 			"Inventory Up": "最大所持数アップ",
 			"Inventory Up L": "最大所持数アップL",
 			"Inventory Up M": "最大所持数アップM",
 			"Inventory Up S": "最大所持数アップS"
 		},
-
 		"natures": {
 			"Bashful": "てれや",
 			"Hardy": "がんばりや",
@@ -1141,7 +1119,6 @@
 			"Speed of help": "おてつだいスピード",
 			"Ingredient finding": "食材おてつだい確率"
 		},
-
 		"types": {
 			"normal": "ノーマル",
 			"fire": "ほのお",
@@ -1162,7 +1139,6 @@
 			"steel": "はがね",
 			"fairy": "フェアリー"
 		},
-
 		"generation": {
 			"Kanto": "第1世代 (カントー)",
 			"Johto": "第2世代 (ジョウト)",
@@ -1174,7 +1150,6 @@
 			"Galar": "第8世代 (ガラル)",
 			"Paldea": "第9世代 (パルデア)"
 		},
-
 		"pokemons": {
 			"Bulbasaur": "フシギダネ",
 			"Ivysaur": "フシギソウ",
