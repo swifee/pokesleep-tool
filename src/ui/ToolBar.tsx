@@ -17,16 +17,9 @@ import { styled } from "@mui/system";
 import type React from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-	disableServerSync,
-	isServerSyncActive,
-	SERVER_SYNC_ENABLED,
-	SYNC_USER_IDS,
-	SYNC_USER_NAMES,
-} from "../util/ServerSync";
+import { SERVER_SYNC_ENABLED } from "../util/ServerSync";
 import type AppConfig from "./AppConfig";
 import type { AppType } from "./AppConfig";
-import { useSyncUser } from "./common/Hook";
 import AboutDialog from "./Dialog/AboutDialog";
 import FaqDialog from "./Dialog/FaqDialog";
 import HowToDialog from "./Dialog/HowToDialog";
@@ -109,9 +102,7 @@ export default function ToolBar({
 	const onFaqDialogClose = () => {
 		setIsFaqDialogOpen(false);
 	};
-	const { userId, setUserId } = useSyncUser();
 	const [isSyncDialogOpen, setIsSyncDialogOpen] = useState(false);
-	const syncActive = isServerSyncActive();
 
 	return (
 		<StyledAppBar>
@@ -183,7 +174,7 @@ export default function ToolBar({
 					{t("settings")}
 				</MenuItem>
 				{SERVER_SYNC_ENABLED && <Divider />}
-				{SERVER_SYNC_ENABLED && !syncActive && (
+				{SERVER_SYNC_ENABLED && (
 					<MenuItem
 						onClick={() => {
 							setMoreMenuAnchor(null);
@@ -193,38 +184,7 @@ export default function ToolBar({
 						<ListItemIcon>
 							<Icon />
 						</ListItemIcon>
-						{t("enable server sync")}
-					</MenuItem>
-				)}
-				{SERVER_SYNC_ENABLED &&
-					syncActive &&
-					SYNC_USER_IDS.map((id) => (
-						<MenuItem
-							key={id}
-							onClick={() => {
-								setMoreMenuAnchor(null);
-								if (id !== userId) {
-									setUserId(id);
-								}
-							}}
-						>
-							<ListItemIcon>
-								{id === userId ? <CheckIcon /> : <Icon />}
-							</ListItemIcon>
-							{SYNC_USER_NAMES[id]}
-						</MenuItem>
-					))}
-				{SERVER_SYNC_ENABLED && syncActive && (
-					<MenuItem
-						onClick={() => {
-							setMoreMenuAnchor(null);
-							disableServerSync();
-						}}
-					>
-						<ListItemIcon>
-							<Icon />
-						</ListItemIcon>
-						{t("disable server sync")}
+						{t("server sync")}
 					</MenuItem>
 				)}
 			</Menu>
