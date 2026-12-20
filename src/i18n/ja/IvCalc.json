@@ -350,5 +350,6 @@
 	"disable server sync": "サーバー同期を無効化",
 	"server sync enable notice": "この端末でサーバー同期を有効化しますか？ユーザーを選んでください。サーバーにそのユーザーのデータがまだない場合、この端末のボックスと設定がサーバーデータになります。",
 	"server sync overwrite confirm": "サーバーにはこのユーザーのデータが既にあります。有効化すると、この端末のローカルのボックスと設定はサーバーデータで上書きされます。続けますか？",
-	"server sync unavailable": "同期サーバーに接続できませんでした。有効化していません。"
+	"server sync unavailable": "同期サーバーに接続できませんでした。有効化していません。",
+	"sync server unavailable; using local box": "同期サーバーに接続できないため、ローカルのボックスを使用しています。"
 }

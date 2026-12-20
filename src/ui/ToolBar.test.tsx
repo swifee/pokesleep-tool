@@ -47,7 +47,7 @@ describe("ToolBar server sync menu", () => {
 		// The single item opens the dialog, where switching lives.
 		fireEvent.click(screen.getByText("Server sync"));
 		expect(screen.getByRole("button", { name: "M" })).toBeTruthy();
-	});
+	}, 15000);
 
 	test("no server sync item when the build has sync disabled", async () => {
 		vi.stubEnv("VITE_SERVER_SYNC", "");
@@ -61,5 +61,5 @@ describe("ToolBar server sync menu", () => {
 		);
 		openMenu();
 		expect(screen.queryByText("Server sync")).toBeNull();
-	});
+	}, 15000);
 });

@@ -11,11 +11,15 @@ import type * as ServerSyncModule from "./ServerSync";
 
 // Server sync is opt-in at build time; enable it for the sync tests below.
 // The disabled-by-default behavior is covered in its own describe block.
+let disableServerSync: typeof ServerSyncModule.disableServerSync;
 let getSyncUserId: typeof ServerSyncModule.getSyncUserId;
 let HttpBoxApi: typeof ServerSyncModule.HttpBoxApi;
 let isSyncedKvKey: typeof ServerSyncModule.isSyncedKvKey;
+let resetKvSyncForTest: typeof ServerSyncModule.resetKvSyncForTest;
+let setSyncUserId: typeof ServerSyncModule.setSyncUserId;
 let syncBoxMirror: typeof ServerSyncModule.syncBoxMirror;
 let syncTimelineKv: typeof ServerSyncModule.syncTimelineKv;
+let waitForBoxMirror: typeof ServerSyncModule.waitForBoxMirror;
 
 beforeAll(async () => {
 	vi.stubEnv("VITE_SERVER_SYNC", "1");
@@ -23,11 +27,15 @@ beforeAll(async () => {
 	const mod = await import("./ServerSync.js");
 	expect(mod.SERVER_SYNC_ENABLED).toBe(true);
 	localStorage.setItem("PstSyncEnabled", "1");
+	disableServerSync = mod.disableServerSync;
 	getSyncUserId = mod.getSyncUserId;
 	HttpBoxApi = mod.HttpBoxApi;
 	isSyncedKvKey = mod.isSyncedKvKey;
+	resetKvSyncForTest = mod.resetKvSyncForTest;
+	setSyncUserId = mod.setSyncUserId;
 	syncBoxMirror = mod.syncBoxMirror;
 	syncTimelineKv = mod.syncTimelineKv;
+	waitForBoxMirror = mod.waitForBoxMirror;
 });
 
 function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
@@ -41,6 +49,9 @@ function mockFetch(handler: (url: string, init?: RequestInit) => unknown) {
 }
 
 afterEach(() => {
+	// フック・リスナー・保留中タイマーを完全に復元してテスト間の独立性を保つ
+	resetKvSyncForTest();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	localStorage.clear();
 });
@@ -115,6 +126,55 @@ describe("syncBoxMirror", () => {
 		await syncBoxMirror(1);
 		expect(localStorage.getItem("PstPokeBox")).toBe(JSON.stringify(["new"]));
 	});
+
+	test("waitForBoxMirror waits for in-flight syncBoxMirror", async () => {
+		let resolveFetch: () => void = () => {};
+		const fetchPromise = new Promise<void>((resolve) => {
+			resolveFetch = resolve;
+		});
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				await fetchPromise;
+				return {
+					ok: true,
+					status: 200,
+					json: async () => ({
+						items: [{ id: "1", data: "synced" }],
+						needsInit: false,
+					}),
+				};
+			}),
+		);
+
+		const mirrorPromise = syncBoxMirror(1);
+		let waited = false;
+		const waitPromise = waitForBoxMirror().then(() => {
+			waited = true;
+		});
+		await Promise.resolve();
+		expect(waited).toBe(false);
+
+		resolveFetch();
+		await waitPromise;
+		await mirrorPromise;
+		expect(waited).toBe(true);
+		expect(localStorage.getItem("PstPokeBox")).toBe(JSON.stringify(["synced"]));
+	});
+
+	test("waitForBoxMirror resolves even if syncBoxMirror fails", async () => {
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => {
+				throw new Error("network down");
+			}),
+		);
+		const mirrorPromise = syncBoxMirror(1);
+		await expect(waitForBoxMirror()).resolves.toBeUndefined();
+		await mirrorPromise;
+		errorSpy.mockRestore();
+	});
 });
 
 describe("syncTimelineKv", () => {
@@ -145,6 +205,133 @@ describe("syncTimelineKv", () => {
 		await syncTimelineKv(1);
 		expect(localStorage.getItem("PstTeamTimelineTeamSetsV1")).toBe("new");
 		expect(localStorage.getItem("PstTeamTimelineConfig")).toBeNull();
+	});
+
+	test("does not double-patch localStorage when called multiple times", async () => {
+		mockFetch(() => ({ entries: {}, initialized: true }));
+		await syncTimelineKv(1);
+		const patchedSetItem = Storage.prototype.setItem;
+		const patchedRemoveItem = Storage.prototype.removeItem;
+		await syncTimelineKv(2);
+		expect(Storage.prototype.setItem).toBe(patchedSetItem);
+		expect(Storage.prototype.removeItem).toBe(patchedRemoveItem);
+	});
+
+	test("skips PUT /kv for identical setItem and missing removeItem, pushes on change", async () => {
+		vi.useFakeTimers();
+		const fetchMock = mockFetch(() => ({
+			entries: { PstTeamTimelineTeamSetsV1: "same" },
+			initialized: true,
+		}));
+		await syncTimelineKv(1);
+		const getPutCalls = () =>
+			fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+
+		// 同一値の上書き・存在しないキーの削除は送信しない
+		localStorage.setItem("PstTeamTimelineTeamSetsV1", "same");
+		localStorage.removeItem("PstTeamTimelineMissing");
+		vi.advanceTimersByTime(1000);
+		expect(getPutCalls()).toHaveLength(0);
+
+		// 値が変わった場合はデバウンス後に送信される
+		localStorage.setItem("PstTeamTimelineTeamSetsV1", "changed");
+		expect(getPutCalls()).toHaveLength(0);
+		vi.advanceTimersByTime(800);
+		expect(getPutCalls()).toHaveLength(1);
+		expect(JSON.parse(String(getPutCalls()[0][1]?.body))).toEqual({
+			user: 1,
+			entries: { PstTeamTimelineTeamSetsV1: "changed" },
+		});
+	});
+
+	test("flushes pending KV immediately with keepalive on pagehide", async () => {
+		vi.useFakeTimers();
+		const fetchMock = mockFetch(() => ({ entries: {}, initialized: true }));
+		await syncTimelineKv(1);
+		const getPutCalls = () =>
+			fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+
+		localStorage.setItem("PstStrenghParam", "v1");
+		expect(getPutCalls()).toHaveLength(0);
+
+		window.dispatchEvent(new Event("pagehide"));
+		expect(getPutCalls()).toHaveLength(1);
+		expect(getPutCalls()[0][1]?.keepalive).toBe(true);
+		expect(JSON.parse(String(getPutCalls()[0][1]?.body))).toEqual({
+			user: 1,
+			entries: { PstStrenghParam: "v1" },
+		});
+
+		// デバウンスタイマーが既にキャンセルされていること
+		vi.advanceTimersByTime(1000);
+		expect(getPutCalls()).toHaveLength(1);
+	});
+
+	test("flushes pending KV immediately with keepalive on visibilitychange (hidden)", async () => {
+		vi.useFakeTimers();
+		const fetchMock = mockFetch(() => ({ entries: {}, initialized: true }));
+		await syncTimelineKv(1);
+		const getPutCalls = () =>
+			fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+
+		localStorage.setItem("PstStrenghParam", "hidden-v1");
+		const originalDescriptor = Object.getOwnPropertyDescriptor(
+			document,
+			"visibilityState",
+		);
+		try {
+			Object.defineProperty(document, "visibilityState", {
+				configurable: true,
+				get: () => "visible",
+			});
+			document.dispatchEvent(new Event("visibilitychange"));
+			expect(getPutCalls()).toHaveLength(0);
+
+			Object.defineProperty(document, "visibilityState", {
+				configurable: true,
+				get: () => "hidden",
+			});
+			document.dispatchEvent(new Event("visibilitychange"));
+			expect(getPutCalls()).toHaveLength(1);
+			expect(getPutCalls()[0][1]?.keepalive).toBe(true);
+		} finally {
+			if (originalDescriptor !== undefined) {
+				Object.defineProperty(document, "visibilityState", originalDescriptor);
+			} else {
+				Reflect.deleteProperty(document, "visibilityState");
+			}
+		}
+	});
+
+	test("flushes pending KV immediately with keepalive on setSyncUserId and disableServerSync", async () => {
+		vi.useFakeTimers();
+		const fetchMock = mockFetch(() => ({ entries: {}, initialized: true }));
+		await syncTimelineKv(1);
+		const getPutCalls = () =>
+			fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT");
+
+		localStorage.setItem("PstStrenghParam", "before-switch");
+		setSyncUserId(2);
+		expect(getPutCalls()).toHaveLength(1);
+		expect(getPutCalls()[0][1]?.keepalive).toBe(true);
+		expect(JSON.parse(String(getPutCalls()[0][1]?.body))).toEqual({
+			user: 1,
+			entries: { PstStrenghParam: "before-switch" },
+		});
+
+		localStorage.setItem("PstStrenghParam", "before-disable");
+		disableServerSync();
+		expect(getPutCalls()).toHaveLength(2);
+		expect(getPutCalls()[1][1]?.keepalive).toBe(true);
+		expect(JSON.parse(String(getPutCalls()[1][1]?.body))).toEqual({
+			user: 1,
+			entries: { PstStrenghParam: "before-disable" },
+		});
+
+		// 無効化後の書き込みはキューに積まれないこと
+		localStorage.setItem("PstStrenghParam", "after-disable");
+		vi.advanceTimersByTime(1000);
+		expect(getPutCalls()).toHaveLength(2);
 	});
 });
 

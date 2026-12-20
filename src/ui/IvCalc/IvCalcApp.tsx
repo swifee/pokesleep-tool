@@ -28,10 +28,13 @@ const StyledTab = styled(Tab)({
 	padding: "6px 16px",
 });
 
-const initialIvState = getInitialIvState();
-
 const ResearchCalcApp = React.memo(() => {
-	const [state, dispatch] = React.useReducer(ivStateReducer, initialIvState);
+	// syncTimelineKv() 完了後に localStorage を読むため遅延初期化する
+	const [state, dispatch] = React.useReducer(
+		ivStateReducer,
+		undefined,
+		getInitialIvState,
+	);
 	const { t } = useTranslation();
 	const width = useDomWidth();
 	const { userId } = useSyncUser();
