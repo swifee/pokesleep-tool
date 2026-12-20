@@ -82,6 +82,26 @@ export function optimizerTargetIncludesIngredients(
 	return target === "ingredients" || target === "both";
 }
 
+/**
+ * 最適化で最大化する指標。
+ * - ep: 総合計エナジー（EP）
+ * - dreamShards: 総ゆめのかけら（リサーチ + ランクアップ + スキル + カンスト時EXP変換）
+ * - researchExp: 総リサーチEXP
+ */
+export type QuickSimOptimizerObjective = "ep" | "dreamShards" | "researchExp";
+export const QUICK_SIM_OPTIMIZER_OBJECTIVES: readonly QuickSimOptimizerObjective[] =
+	["ep", "dreamShards", "researchExp"];
+export const DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE: QuickSimOptimizerObjective =
+	"ep";
+
+export function isQuickSimOptimizerObjective(
+	value: unknown,
+): value is QuickSimOptimizerObjective {
+	return QUICK_SIM_OPTIMIZER_OBJECTIVES.includes(
+		value as QuickSimOptimizerObjective,
+	);
+}
+
 /** 初期食材の探索の刻み（個）。1 単位 = この個数 */
 export const QUICK_SIM_INGREDIENT_STEP_COUNT = 30;
 /** 初期食材の合計（上限）の既定値 */
@@ -187,6 +207,10 @@ export interface QuickSimCandidateEvaluation {
 	percents: QuickSimOptimizerPercents;
 	/** 要求したシードごとの EP（除外された候補は空） */
 	epBySeed: number[];
+	/** 要求したシードごとの総ゆめのかけら（除外された候補は空） */
+	dreamShardsBySeed?: number[];
+	/** 要求したシードごとの総リサーチEXP（除外された候補は空） */
+	researchExpBySeed?: number[];
 	/** 除外されたか（就寝中の入れ替えが必要、またはスケジュールを作れない） */
 	excluded: boolean;
 	usesSleepSwaps: boolean;
@@ -216,6 +240,10 @@ export interface QuickSimIngredientEvaluation {
 	stock: number[];
 	/** 要求したシードごとの EP（除外された配分は空） */
 	epBySeed: number[];
+	/** 要求したシードごとの総ゆめのかけら（除外された配分は空） */
+	dreamShardsBySeed?: number[];
+	/** 要求したシードごとの総リサーチEXP（除外された配分は空） */
+	researchExpBySeed?: number[];
 	/** 除外されたか（起用率のスケジュールを作れない、または就寝中の入れ替えが必要） */
 	excluded: boolean;
 }
@@ -242,6 +270,10 @@ export interface QuickSimOptimizerResultEntry {
 	initialIngredients?: Partial<Record<IngredientName, number>>;
 	/** 平均 EP */
 	meanEP: number;
+	/** 平均ゆめのかけら合計 */
+	meanDreamShards?: number;
+	/** 平均リサーチEXP合計 */
+	meanResearchExp?: number;
 	trialCount: number;
 	usesSleepSwaps: boolean;
 	unmetPokemonIds: number[];
@@ -250,10 +282,12 @@ export interface QuickSimOptimizerResultEntry {
 
 export interface QuickSimOptimizerResult {
 	target: QuickSimOptimizerTarget;
+	/** 最大化した指標（省略時は "ep"） */
+	objective?: QuickSimOptimizerObjective;
 	members: QuickSimOptimizerMember[];
 	/** 初期食材を探索したときに実際に配分した合計（刻みと上限で切り詰めた後） */
 	ingredientTotalCount?: number;
-	/** 平均 EP の高い順 */
+	/** 最大化指標の高い順 */
 	entries: QuickSimOptimizerResultEntry[];
 	/** 現在の起用率を同じシードで評価したもの（評価できないときは null） */
 	current: QuickSimOptimizerResultEntry | null;

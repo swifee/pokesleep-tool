@@ -22,6 +22,7 @@ import type {
 	CookingSimulationResult,
 	CookingSimulationSettings,
 } from "../types/CookingTypes";
+import type { ResearchRewardSettings } from "../types/ResearchRewardTypes";
 import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes";
 import {
 	type DailySummary,
@@ -46,6 +47,10 @@ import {
 	INITIAL_BERRY_ZONE_STATE,
 } from "../utils/BerryZoneUtils";
 import { HUGE_MAGO_BERRY_TYPE } from "../utils/HugeMagoBerryUtils";
+import {
+	buildDailyResearchInputsFromTimeline,
+	calculateResearchRewardSummary,
+} from "../utils/ResearchRewardCalculator";
 import { buildStrengthParameterFromTimelineBonusSettings } from "../utils/TimelineBonusSettingsBridge";
 import {
 	buildExpandedTimeline,
@@ -79,6 +84,7 @@ import {
 	calculateBerryEP,
 	calculateDailySummary,
 	calculateHugeMagoBerryEP,
+	calculateIngredientEP,
 	calculateTeamSummary,
 	type DailySummaryBonusContext,
 } from "./EnergyPointCalculator";
@@ -700,10 +706,25 @@ function runCookingPostProcess(
 	};
 }
 
+interface CoreSimulationOutput {
+	result: SimulationResult;
+	simulationDays: number;
+	dayNonCookingEP: number[];
+	dayIngredientEP: number[];
+	expandedSlots: ExpandedTimelineSlot[];
+}
+
 /**
  * シミュレーションを実行
  */
 export function runSimulation(input: SimulationInput): SimulationResult {
+	return runSimulationCore(input).result;
+}
+
+/**
+ * シミュレーション本体。日別の非料理EP・食材EPも併せて返す。
+ */
+function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 	const {
 		team,
 		timeSlots,
@@ -772,20 +793,26 @@ export function runSimulation(input: SimulationInput): SimulationResult {
 		timeSlots.length === 0
 	) {
 		return {
-			slotResults: new Map(),
-			dailySummaries: [],
-			teamSummary: {
-				totalIngredients: [],
-				totalBerryEP: 0,
-				totalIngredientEP: 0,
-				totalSkillEP: 0,
-				totalBerryZoneEP: 0,
-				grandTotalEP: 0,
-				totalPresentCandyCount: 0,
-				totalCookingPotCapacityIncrease: 0,
-				totalTastyChanceIncreasePercent: 0,
-				totalDreamShardCount: 0,
+			result: {
+				slotResults: new Map(),
+				dailySummaries: [],
+				teamSummary: {
+					totalIngredients: [],
+					totalBerryEP: 0,
+					totalIngredientEP: 0,
+					totalSkillEP: 0,
+					totalBerryZoneEP: 0,
+					grandTotalEP: 0,
+					totalPresentCandyCount: 0,
+					totalCookingPotCapacityIncrease: 0,
+					totalTastyChanceIncreasePercent: 0,
+					totalDreamShardCount: 0,
+				},
 			},
+			simulationDays: 0,
+			dayNonCookingEP: [],
+			dayIngredientEP: [],
+			expandedSlots: [],
 		};
 	}
 
@@ -886,6 +913,9 @@ export function runSimulation(input: SimulationInput): SimulationResult {
 	// 7. 結果を格納するマップ
 	const slotResults = new Map<string, TimeSlotResult[]>();
 	const pokemonResults = new Map<number, TimeSlotResult[]>(); // pokemonId -> results
+	const simulationDays = Math.max(1, expandedTimeline.slotsByDay.length);
+	const dayNonCookingEP = Array.from({ length: simulationDays }, () => 0);
+	const dayIngredientEP = Array.from({ length: simulationDays }, () => 0);
 
 	// 7.5. 「きのみゾーン」の展開状態（フィールド単位の状態のため、チーム全体で共有する）
 	// フィールド移動でリセットされるため、シミュレーション開始時点は未展開とする。
@@ -1373,17 +1403,35 @@ export function runSimulation(input: SimulationInput): SimulationResult {
 				state.pokemon.iv.pokemon.type,
 				berryZoneRatePercentAtSlotStart,
 			);
+			const slotBerryEPWithZone = calculateBerryEP(
+				state.pokemon,
+				collectedBerryCount,
+				applyBerryZoneMultiplier(
+					pokemonBonusContext.dailySummary,
+					ownBerryZoneMultiplier,
+				),
+			);
+			// 日別の非料理EP（きのみ + とてもおおきなマゴのみ + スキル、きのみゾーン込み）と食材EPを記録
+			if (
+				expandedSlot.dayIndex >= 0 &&
+				expandedSlot.dayIndex < simulationDays
+			) {
+				dayNonCookingEP[expandedSlot.dayIndex] +=
+					slotBerryEPWithZone + hugeMagoBerryEP + skillResult.directEP;
+				if (
+					collectedHelpIngredients.length > 0 ||
+					collectedSkillIngredients.length > 0
+				) {
+					dayIngredientEP[expandedSlot.dayIndex] += calculateIngredientEP(
+						[...collectedHelpIngredients, ...collectedSkillIngredients],
+						pokemonBonusContext.dailySummary,
+					);
+				}
+			}
 			// きのみゾーンで上がった分（ゾーンを展開したポケモンへ付け替える）
 			const berryZoneBerryBonusEP =
 				berryZoneRatePercentAtSlotStart > 0
-					? calculateBerryEP(
-							state.pokemon,
-							collectedBerryCount,
-							applyBerryZoneMultiplier(
-								pokemonBonusContext.dailySummary,
-								ownBerryZoneMultiplier,
-							),
-						) -
+					? slotBerryEPWithZone -
 						calculateBerryEP(
 							state.pokemon,
 							collectedBerryCount,
@@ -1729,19 +1777,56 @@ export function runSimulation(input: SimulationInput): SimulationResult {
 			(teamSummary.totalBerryZoneEP ?? 0);
 	}
 
-	return {
+	// 10.6. 睡眠リサーチによるゆめのかけら・リサーチEXPおよびランクアップ報酬を集計
+	const pokemonById = new Map<number, PokemonBoxItem>();
+	pokemonStates.forEach((state, pokemonId) => {
+		pokemonById.set(pokemonId, state.pokemon);
+	});
+	const dailyResearchInputs = buildDailyResearchInputsFromTimeline({
+		expandedSlots,
 		slotResults,
-		dailySummaries,
-		teamSummary,
+		pokemonById,
+		simulationDays,
+		dayNonCookingEP,
+		dayIngredientEP,
 		cookingResult,
+	});
+	teamSummary.researchReward = calculateResearchRewardSummary({
+		fieldIndex: bonusSettings.fieldIndex,
+		isGoodCampTicketSet: bonusSettings.isGoodCampTicketSet,
+		skillDreamShards: teamSummary.totalDreamShardCount,
+		dailyInputs: dailyResearchInputs,
+		settings: config.researchRewardSettings,
+	});
+
+	return {
+		result: {
+			slotResults,
+			dailySummaries,
+			teamSummary,
+			cookingResult,
+		},
+		simulationDays,
+		dayNonCookingEP,
+		dayIngredientEP,
+		expandedSlots,
 	};
+}
+
+/**
+ * 料理再計算時の評価指標セット（EP・ゆめのかけら・リサーチEXP）。
+ */
+export interface SimulationMetricsWithCooking {
+	grandTotalEP: number;
+	totalDreamShards: number;
+	totalResearchExp: number;
 }
 
 /**
  * おてつだいシミュレーションの結果のスナップショット。
  * 料理は後処理（`runCookingPostProcess`）で、おてつだいのループは料理設定を読まない。
- * このスナップショットを固定して料理設定（初期食材など）だけを変えた合計 EP を
- * 何度でも再計算できる（初期食材の最適化で使う）。
+ * このスナップショットを固定して料理設定（初期食材など）だけを変えた合計 EP や
+ * リサーチ報酬を何度でも再計算できる（初期食材の最適化で使う）。
  */
 export interface HelpingSimulationSnapshot {
 	expandedSlots: ExpandedTimelineSlot[];
@@ -1752,6 +1837,24 @@ export interface HelpingSimulationSnapshot {
 	totalBerryZoneEP: number;
 	/** 料理なしの総合計 EP（きのみ + 食材 + スキル + きのみゾーン）。料理 OFF や空の結果のときに返す */
 	grandTotalEPWithoutCooking: number;
+	/** 料理なしの総ゆめのかけら（リサーチ + ランクアップ + スキル + カンスト変換） */
+	totalDreamShardsWithoutCooking: number;
+	/** 料理なしの総リサーチEXP */
+	totalResearchExpWithoutCooking: number;
+	/** スキル由来のゆめのかけら合計 */
+	skillDreamShards: number;
+	/** 日別の非料理EP（きのみ + スキル + きのみゾーン） */
+	dayNonCookingEP: number[];
+	/** 日別の食材EP（料理OFF時用） */
+	dayIngredientEP: number[];
+	/** 日別の睡眠スコアと就寝時サブスキル保有数 */
+	dailySleepMeta: readonly {
+		dayIndex: number;
+		sleepScore: number;
+		dreamShardBonusCount: number;
+		researchExpBonusCount: number;
+	}[];
+	researchRewardSettings?: ResearchRewardSettings;
 	seed: number;
 	startDayOfWeek: Weekday;
 	bonusSettings: TimelineBonusSettings;
@@ -1768,27 +1871,89 @@ export function runHelpingSimulation(
 	const cookingSettings = input.cookingSettings
 		? { ...input.cookingSettings, enabled: false }
 		: undefined;
-	const result = runSimulation({ ...input, cookingSettings });
+	const core = runSimulationCore({ ...input, cookingSettings });
+	const { result } = core;
 	const startDayOfWeek = resolveStartDayOfWeek(
 		input.config.simulationDays,
 		input.config.startDayOfWeek,
 	);
+	const researchReward = result.teamSummary.researchReward;
 	return {
-		// runSimulation と同じ展開（日曜の食事移動を含む）にそろえる
-		expandedSlots: buildExpandedTimeline(
-			input.timeSlots,
-			input.config.simulationDays,
-			startDayOfWeek,
-		).expandedSlots,
+		expandedSlots: core.expandedSlots,
 		slotResults: result.slotResults,
 		totalBerryEP: result.teamSummary.totalBerryEP,
 		totalSkillEP: result.teamSummary.totalSkillEP,
 		totalBerryZoneEP: result.teamSummary.totalBerryZoneEP ?? 0,
 		grandTotalEPWithoutCooking: result.teamSummary.grandTotalEP,
+		totalDreamShardsWithoutCooking: researchReward?.totalDreamShards ?? 0,
+		totalResearchExpWithoutCooking: researchReward?.totalResearchExp ?? 0,
+		skillDreamShards: result.teamSummary.totalDreamShardCount,
+		dayNonCookingEP: core.dayNonCookingEP,
+		dayIngredientEP: core.dayIngredientEP,
+		dailySleepMeta: (researchReward?.dailyRewards ?? []).map((day) => ({
+			dayIndex: day.dayIndex,
+			sleepScore: day.sleepScore,
+			dreamShardBonusCount: day.dreamShardBonusCount,
+			researchExpBonusCount: day.researchExpBonusCount,
+		})),
+		researchRewardSettings: input.config.researchRewardSettings,
 		seed: input.config.seed,
 		startDayOfWeek,
 		bonusSettings: input.bonusSettings,
 		isEmpty: result.slotResults.size === 0,
+	};
+}
+
+/**
+ * スナップショットに料理設定を適用した EP・ゆめのかけら・リサーチEXP を返す。
+ * 同じ入力で `runSimulation` を実行したときの結果と一致する。
+ */
+export function calculateSimulationMetricsWithCooking(
+	snapshot: HelpingSimulationSnapshot,
+	cookingSettings: CookingSimulationSettings,
+): SimulationMetricsWithCooking {
+	if (!cookingSettings.enabled || snapshot.isEmpty) {
+		return {
+			grandTotalEP: snapshot.grandTotalEPWithoutCooking,
+			totalDreamShards: snapshot.totalDreamShardsWithoutCooking,
+			totalResearchExp: snapshot.totalResearchExpWithoutCooking,
+		};
+	}
+	const cookingResult = runCookingPostProcess(
+		snapshot.expandedSlots,
+		snapshot.slotResults,
+		cookingSettings,
+		snapshot.bonusSettings,
+		snapshot.seed,
+		snapshot.startDayOfWeek,
+	);
+	const grandTotalEP =
+		snapshot.totalBerryEP +
+		cookingResult.totalCookingEP +
+		snapshot.totalSkillEP +
+		snapshot.totalBerryZoneEP;
+
+	const dailyInputs = snapshot.dailySleepMeta.map((meta) => ({
+		dayIndex: meta.dayIndex,
+		dayTotalEP:
+			(snapshot.dayNonCookingEP[meta.dayIndex] ?? 0) +
+			(cookingResult.dailySummaries[meta.dayIndex]?.totalCookingEP ?? 0),
+		sleepScore: meta.sleepScore,
+		dreamShardBonusCount: meta.dreamShardBonusCount,
+		researchExpBonusCount: meta.researchExpBonusCount,
+	}));
+	const researchReward = calculateResearchRewardSummary({
+		fieldIndex: snapshot.bonusSettings.fieldIndex,
+		isGoodCampTicketSet: snapshot.bonusSettings.isGoodCampTicketSet,
+		skillDreamShards: snapshot.skillDreamShards,
+		dailyInputs,
+		settings: snapshot.researchRewardSettings,
+	});
+
+	return {
+		grandTotalEP,
+		totalDreamShards: researchReward.totalDreamShards,
+		totalResearchExp: researchReward.totalResearchExp,
 	};
 }
 
@@ -1800,21 +1965,6 @@ export function calculateGrandTotalEPWithCooking(
 	snapshot: HelpingSimulationSnapshot,
 	cookingSettings: CookingSimulationSettings,
 ): number {
-	if (!cookingSettings.enabled || snapshot.isEmpty) {
-		return snapshot.grandTotalEPWithoutCooking;
-	}
-	const cookingResult = runCookingPostProcess(
-		snapshot.expandedSlots,
-		snapshot.slotResults,
-		cookingSettings,
-		snapshot.bonusSettings,
-		snapshot.seed,
-		snapshot.startDayOfWeek,
-	);
-	return (
-		snapshot.totalBerryEP +
-		cookingResult.totalCookingEP +
-		snapshot.totalSkillEP +
-		snapshot.totalBerryZoneEP
-	);
+	return calculateSimulationMetricsWithCooking(snapshot, cookingSettings)
+		.grandTotalEP;
 }

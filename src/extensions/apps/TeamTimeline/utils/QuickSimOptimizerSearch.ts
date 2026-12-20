@@ -26,6 +26,7 @@
 
 import type { CookingSimulationSettings } from "../types/CookingTypes";
 import {
+	DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
 	DEFAULT_QUICK_SIM_OPTIMIZER_OPTIONS,
 	DEFAULT_QUICK_SIM_OPTIMIZER_TARGET,
 	optimizerTargetIncludesIngredients,
@@ -50,6 +51,7 @@ import {
 	type QuickSimOptimizerEvaluator,
 	type QuickSimOptimizerExclusiveGroups,
 	type QuickSimOptimizerMember,
+	type QuickSimOptimizerObjective,
 	type QuickSimOptimizerOptions,
 	type QuickSimOptimizerPercents,
 	type QuickSimOptimizerPhase,
@@ -75,6 +77,7 @@ import {
 	unitsToPercents,
 } from "./QuickSimOptimizerCandidates";
 import {
+	getObjectiveValues,
 	keepCount,
 	meanOfFirst,
 	type PercentRange,
@@ -83,6 +86,10 @@ import {
 	sortByMeanDesc,
 	splitRange,
 } from "./QuickSimOptimizerSearchCommon";
+import {
+	DREAM_SHARD_BONUS_RATE_PER_MEMBER,
+	RESEARCH_EXP_BONUS_RATE_PER_MEMBER,
+} from "./ResearchRewardCalculator";
 
 export {
 	createQuickSimOptimizerAbortError,
@@ -103,6 +110,15 @@ export interface QuickSimOptimizationInput {
 	signal?: AbortSignal;
 	/** 最適化の対象（既定は起用率） */
 	target?: QuickSimOptimizerTarget;
+	/** 最大化する指標（既定は EP） */
+	objective?: QuickSimOptimizerObjective;
+	/** 各メンバーのリサーチ系サブスキル保有フラグ（代理スコア補正用） */
+	memberResearchBonusFlags?: readonly {
+		hasDreamShardBonus: boolean;
+		hasResearchExpBonus: boolean;
+	}[];
+	/** リサーチランク上限（カンスト: 代理スコア補正でリサーチEXPボーナスも加味する） */
+	isResearchRankMax?: boolean;
 	/** 初期食材を探索する対象で必要 */
 	ingredientEvaluator?: QuickSimIngredientEvaluator;
 	cookingSettings?: CookingSimulationSettings;
@@ -115,10 +131,27 @@ interface CandidateRecord {
 	percents: number[];
 	/** シード順の EP。先頭 n 件の平均が「n 試行の平均」 */
 	epBySeed: number[];
+	/** シード順の総ゆめのかけら */
+	dreamShardsBySeed?: number[];
+	/** シード順の総リサーチEXP */
+	researchExpBySeed?: number[];
 	excluded: boolean;
 	usesSleepSwaps: boolean;
 	unmetPokemonIds: number[];
 	swapsPerDay: number;
+}
+
+function getEntryObjectiveScore(
+	entry: QuickSimOptimizerResultEntry,
+	objective: QuickSimOptimizerObjective,
+): number {
+	if (objective === "dreamShards") {
+		return entry.meanDreamShards ?? entry.meanEP;
+	}
+	if (objective === "researchExp") {
+		return entry.meanResearchExp ?? entry.meanEP;
+	}
+	return entry.meanEP;
 }
 
 /** 進捗の範囲を決める区分（起用率の各段階・初期食材の探索・最終確認） */
@@ -179,6 +212,7 @@ class SearchSession {
 	private readonly options: QuickSimOptimizerOptions;
 	readonly controller: SearchController;
 	readonly target: QuickSimOptimizerTarget;
+	readonly objective: QuickSimOptimizerObjective;
 
 	constructor(private readonly input: QuickSimOptimizationInput) {
 		this.options = {
@@ -187,6 +221,18 @@ class SearchSession {
 		};
 		this.controller = new SearchController(input);
 		this.target = input.target ?? DEFAULT_QUICK_SIM_OPTIMIZER_TARGET;
+		this.objective = input.objective ?? DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE;
+	}
+
+	get memberResearchBonusFlags(): readonly {
+		hasDreamShardBonus: boolean;
+		hasResearchExpBonus: boolean;
+	}[] {
+		return this.input.memberResearchBonusFlags ?? [];
+	}
+
+	get isResearchRankMax(): boolean {
+		return this.input.isResearchRankMax === true;
 	}
 
 	get memberCount(): number {
@@ -258,6 +304,18 @@ class SearchSession {
 			throw new Error("Evaluation seeds do not continue the stored trials");
 		}
 		record.epBySeed.push(...evaluation.epBySeed);
+		if (evaluation.dreamShardsBySeed !== undefined) {
+			if (!record.dreamShardsBySeed) {
+				record.dreamShardsBySeed = [];
+			}
+			record.dreamShardsBySeed.push(...evaluation.dreamShardsBySeed);
+		}
+		if (evaluation.researchExpBySeed !== undefined) {
+			if (!record.researchExpBySeed) {
+				record.researchExpBySeed = [];
+			}
+			record.researchExpBySeed.push(...evaluation.researchExpBySeed);
+		}
 	}
 
 	/**
@@ -367,12 +425,32 @@ class SearchSession {
 			.map((evaluation) => ({
 				percents: [...evaluation.percents],
 				meanEP: meanOfFirst(evaluation.epBySeed, trialCount),
+				...(evaluation.dreamShardsBySeed !== undefined
+					? {
+							meanDreamShards: meanOfFirst(
+								evaluation.dreamShardsBySeed,
+								trialCount,
+							),
+						}
+					: {}),
+				...(evaluation.researchExpBySeed !== undefined
+					? {
+							meanResearchExp: meanOfFirst(
+								evaluation.researchExpBySeed,
+								trialCount,
+							),
+						}
+					: {}),
 				trialCount: evaluation.epBySeed.length,
 				usesSleepSwaps: evaluation.usesSleepSwaps,
 				unmetPokemonIds: [...evaluation.unmetPokemonIds],
 				swapsPerDay: evaluation.swapsPerDay,
 			}))
-			.sort((left, right) => right.meanEP - left.meanEP);
+			.sort(
+				(left, right) =>
+					getEntryObjectiveScore(right, this.objective) -
+					getEntryObjectiveScore(left, this.objective),
+			);
 	}
 
 	/** 現在の起用率が評価できる形か（合計が 0 より大きく上限以内） */
@@ -493,6 +571,22 @@ class SearchSession {
 					percents: [...group.percents],
 					initialIngredients: stockToInitialIngredients(evaluation.stock),
 					meanEP: meanOfFirst(evaluation.epBySeed, trialCount),
+					...(evaluation.dreamShardsBySeed !== undefined
+						? {
+								meanDreamShards: meanOfFirst(
+									evaluation.dreamShardsBySeed,
+									trialCount,
+								),
+							}
+						: {}),
+					...(evaluation.researchExpBySeed !== undefined
+						? {
+								meanResearchExp: meanOfFirst(
+									evaluation.researchExpBySeed,
+									trialCount,
+								),
+							}
+						: {}),
 					trialCount: evaluation.epBySeed.length,
 					usesSleepSwaps: metadata.usesSleepSwaps,
 					unmetPokemonIds: [...metadata.unmetPokemonIds],
@@ -501,7 +595,11 @@ class SearchSession {
 			}
 			this.reportProgress("final", end, totalStocks, totalStocks);
 		}
-		return entries.sort((left, right) => right.meanEP - left.meanEP);
+		return entries.sort(
+			(left, right) =>
+				getEntryObjectiveScore(right, this.objective) -
+				getEntryObjectiveScore(left, this.objective),
+		);
 	}
 }
 
@@ -528,12 +626,70 @@ async function buildSoloTable(
 		disableCooking: true,
 		excludeSleepSwaps: false,
 	});
-	return soloRecords.map((row) => [
+	const rawTable = soloRecords.map((row) => [
 		0,
 		...row.map((record) =>
-			record.excluded ? 0 : meanOfFirst(record.epBySeed, soloTrials),
+			record.excluded
+				? 0
+				: meanOfFirst(
+						getObjectiveValues(record, session.objective),
+						soloTrials,
+					),
 		),
 	]);
+
+	// ゆめのかけら・リサーチEXP 最適化時は、就寝時チーム全体に掛かるサブスキル
+	// （ゆめのかけらボーナス / リサーチEXPボーナス）の寄与を代理スコアへ上乗せし、
+	// 単体エナジーが低い夜間サポート要員が screening で落ちるのを防ぐ。
+	if (session.objective === "ep") {
+		return rawTable;
+	}
+	const bonusFlags = session.memberResearchBonusFlags;
+	if (bonusFlags.length === 0) {
+		return rawTable;
+	}
+	const maxSoloScores = rawTable
+		.map((row) => row[QUICK_SIM_OPTIMIZER_MAX_UNITS] ?? 0)
+		.filter((score) => score > 0);
+	if (maxSoloScores.length === 0) {
+		return rawTable;
+	}
+	const avgSoloScore =
+		maxSoloScores.reduce((sum, score) => sum + score, 0) / maxSoloScores.length;
+	// 5匹編成時のチーム全体リサーチ報酬規模の目安
+	const estimatedTeamResearchScale = avgSoloScore * 4;
+
+	return rawTable.map((row, memberIndex) => {
+		const flags = bonusFlags[memberIndex];
+		if (!flags) {
+			return row;
+		}
+		let bonusRate = 0;
+		if (session.objective === "dreamShards") {
+			if (flags.hasDreamShardBonus) {
+				bonusRate += DREAM_SHARD_BONUS_RATE_PER_MEMBER;
+			}
+			if (session.isResearchRankMax && flags.hasResearchExpBonus) {
+				// カンスト時はリサーチEXPもゆめのかけらに変換される（EXPはかけら比約0.6倍）
+				bonusRate += RESEARCH_EXP_BONUS_RATE_PER_MEMBER * 0.6;
+			}
+		} else if (session.objective === "researchExp") {
+			if (flags.hasResearchExpBonus) {
+				bonusRate += RESEARCH_EXP_BONUS_RATE_PER_MEMBER;
+			}
+		}
+		if (bonusRate <= 0) {
+			return row;
+		}
+		return row.map((value, units) => {
+			if (units === 0) {
+				return 0;
+			}
+			// 40% (2単位) 以上あれば夜間（約8時間）を十分カバーできる見込み
+			const nightCoverage = Math.min(1, units / 2);
+			return value + estimatedTeamResearchScale * bonusRate * nightCoverage;
+		});
+	});
 }
 
 function usageKeepCount(poolSize: number): number {
@@ -639,7 +795,7 @@ async function runScreeningAndRacing(
 		if (stage > 0) {
 			pool = await session.ensureTrials(pool, trials, "racing", ranges[stage]);
 		}
-		pool = sortByMeanDesc(pool, trials);
+		pool = sortByMeanDesc(pool, trials, session.objective);
 		if (stage < trialStages.length - 1) {
 			pool = pool.slice(0, usageKeepCount(pool.length));
 		}
@@ -673,13 +829,20 @@ async function runLocalSearch(
 			"localSearch",
 			partialRange(range, 0, 0.5),
 		);
-		const currentNeighborMean = meanOfFirst(current.epBySeed, neighborTrials);
+		const currentNeighborMean = meanOfFirst(
+			getObjectiveValues(current, session.objective),
+			neighborTrials,
+		);
 		const promising = sortByMeanDesc(
 			evaluated.filter(
 				(record) =>
-					meanOfFirst(record.epBySeed, neighborTrials) > currentNeighborMean,
+					meanOfFirst(
+						getObjectiveValues(record, session.objective),
+						neighborTrials,
+					) > currentNeighborMean,
 			),
 			neighborTrials,
+			session.objective,
 		).slice(0, QUICK_SIM_OPTIMIZER_CONFIRM_CANDIDATES);
 		if (promising.length === 0) {
 			break;
@@ -690,11 +853,14 @@ async function runLocalSearch(
 			"localSearch",
 			partialRange(range, 0.5, 1),
 		);
-		const best = sortByMeanDesc(confirmed, searchTrials)[0];
+		const best = sortByMeanDesc(confirmed, searchTrials, session.objective)[0];
 		if (
 			!best ||
-			meanOfFirst(best.epBySeed, searchTrials) <=
-				meanOfFirst(current.epBySeed, searchTrials)
+			meanOfFirst(getObjectiveValues(best, session.objective), searchTrials) <=
+				meanOfFirst(
+					getObjectiveValues(current, session.objective),
+					searchTrials,
+				)
 		) {
 			break;
 		}
@@ -724,6 +890,7 @@ async function runUsageSearch(
 				(record) => !record.excluded && record.epBySeed.length >= searchTrials,
 			),
 		searchTrials,
+		session.objective,
 	);
 }
 
@@ -736,6 +903,7 @@ function buildResult(
 ): QuickSimOptimizerResult {
 	return {
 		target: session.target,
+		objective: session.objective,
 		members: members.map((member) => ({ ...member })),
 		entries,
 		current,
@@ -783,6 +951,7 @@ async function runIngredientsTarget(
 		controller: session.controller,
 		excludeSleepSwaps: false,
 		percentRange: session.range("ingredient"),
+		objective: session.objective,
 	});
 	const currentStock = initialIngredientsToStock(
 		context.cookingSettings.initialIngredients,
@@ -854,6 +1023,7 @@ async function runBothTarget(
 			controller: session.controller,
 			excludeSleepSwaps: session.excludeSleepSwaps,
 			percentRange: ingredientRanges[index],
+			objective: session.objective,
 		});
 		effectiveTotalCount = space.effectiveTotalCount;
 		const best = records[0];

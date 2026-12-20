@@ -4,9 +4,11 @@
  * 中止エラー、試行平均、racing の残し数、進捗範囲、進捗・中止・シードの管理。
  */
 
-import type {
-	QuickSimOptimizerPhase,
-	QuickSimOptimizerProgress,
+import {
+	DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
+	type QuickSimOptimizerObjective,
+	type QuickSimOptimizerPhase,
+	type QuickSimOptimizerProgress,
 } from "../types/QuickSimOptimizerTypes";
 
 const ABORT_ERROR_NAME = "AbortError";
@@ -38,17 +40,39 @@ export function meanOfFirst(values: readonly number[], count: number): number {
 export interface TrialRecord {
 	/** シード順の EP。先頭 n 件の平均が「n 試行の平均」 */
 	epBySeed: number[];
+	/** シード順の総ゆめのかけら */
+	dreamShardsBySeed?: number[];
+	/** シード順の総リサーチEXP */
+	researchExpBySeed?: number[];
 	excluded: boolean;
+}
+
+/** 最大化指標に対応する試行結果配列を取得する */
+export function getObjectiveValues(
+	record: Pick<
+		TrialRecord,
+		"epBySeed" | "dreamShardsBySeed" | "researchExpBySeed"
+	>,
+	objective: QuickSimOptimizerObjective = DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
+): readonly number[] {
+	if (objective === "dreamShards") {
+		return record.dreamShardsBySeed ?? record.epBySeed;
+	}
+	if (objective === "researchExp") {
+		return record.researchExpBySeed ?? record.epBySeed;
+	}
+	return record.epBySeed;
 }
 
 export function sortByMeanDesc<T extends TrialRecord>(
 	records: readonly T[],
 	trialCount: number,
+	objective: QuickSimOptimizerObjective = DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
 ): T[] {
 	return [...records].sort(
 		(left, right) =>
-			meanOfFirst(right.epBySeed, trialCount) -
-			meanOfFirst(left.epBySeed, trialCount),
+			meanOfFirst(getObjectiveValues(right, objective), trialCount) -
+			meanOfFirst(getObjectiveValues(left, objective), trialCount),
 	);
 }
 

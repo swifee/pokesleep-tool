@@ -1,5 +1,9 @@
 import type { IngredientName } from "../../../../data/pokemons";
 import type { CookingSimulationResult } from "./CookingTypes";
+import type {
+	ResearchRewardSettings,
+	ResearchRewardSummary,
+} from "./ResearchRewardTypes";
 
 /**
  * 睡眠状態のラベル
@@ -142,6 +146,8 @@ export interface SimulationConfig {
 	pityProc: boolean;
 	/** 集計期間の開始曜日（日曜は料理ルールが変わる） */
 	startDayOfWeek: Weekday;
+	/** リサーチ報酬シミュレーション設定（省略時は既定値を使用） */
+	researchRewardSettings?: ResearchRewardSettings;
 }
 
 /** シミュレーション日数の最小値 */
@@ -484,6 +490,8 @@ export interface TeamSummary {
 	totalDreamShardCount: number;
 	/** 料理EP合計（料理シミュレーションON時のみ） */
 	totalCookingEP?: number;
+	/** 睡眠リサーチ・ランクアップ・スキル合算のゆめのかけら・リサーチEXP集計 */
+	researchReward?: ResearchRewardSummary;
 }
 
 /**

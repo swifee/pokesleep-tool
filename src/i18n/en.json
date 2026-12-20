@@ -448,14 +448,38 @@
 			"weekday fri": "Fri",
 			"weekday sat": "Sat",
 			"include pity proc": "Include pity proc",
-			"pity proc note": "When the main skill fails to trigger a certain number of times in a row since the last activation, it is guaranteed to trigger on the next help."
+			"pity proc note": "When the main skill fails to trigger a certain number of times in a row since the last activation, it is guaranteed to trigger on the next help.",
+			"research reward settings": "Research Reward Settings",
+			"research rank max": "Research Rank Cap (Max)",
+			"research rank max note": "When enabled, converts Research EXP 1:1 into Dream Shards and adds it to the total.",
+			"research dream shard multiplier": "Research Dream Shard Multiplier",
+			"research exp multiplier": "Research EXP Multiplier",
+			"drowsy power multiplier": "Drowsy Power Multiplier",
+			"research reward estimation note": "* Expected values per island are precomputed from open-source sleep style & SPO data (EX islands are estimated via EX SPO scaling).",
+			"dream shards total": "Dream Shards",
+			"research exp total": "Research EXP",
+			"research shards breakdown": "Research",
+			"rank up shards breakdown": "Rank Up",
+			"skill shards breakdown": "Skill",
+			"exp converted shards breakdown": "EXP Conv.",
+			"quick optimizer objective": "Objective",
+			"quick optimizer objective ep": "Max EP",
+			"quick optimizer objective dream shards": "Max Dream Shards",
+			"quick optimizer objective research exp": "Max Research EXP",
+			"quick optimizer metric ep": "mean EP",
+			"quick optimizer metric dream shards": "mean Dream Shards",
+			"quick optimizer metric research exp": "mean Research EXP",
+			"quick optimizer mean dream shards": "Avg Shards",
+			"quick optimizer mean research exp": "Avg EXP",
+			"quick optimizer note with metric": "Searches usage-rate combinations ({{step}}% step, {{limit}}% total) to find the top {{count}} by {{metric}} ({{searchTrials}} search trials, {{finalTrials}} final trials).",
+			"quick optimizer ingredient note with metric": "Keeps usage rates fixed and searches initial ingredient allocations (total {{total}}, step {{step}}) for the top {{count}} by {{metric}} ({{searchTrials}} search trials, {{finalTrials}} final trials).",
+			"quick optimizer both note with metric": "Searches initial ingredients for each of the top {{k}} usage-rate candidates and compares combinations by {{metric}} ({{searchTrials}} search trials, {{finalTrials}} final trials)."
 		},
 		"rp collection": "The ingredient% and skill% are based on RP Collection values.",
 		"movie detail": "Your subscriptions, likes, comments, and hypes are greatly appreciated!",
 		"num": "{{n, number}}",
 		"short num unit": "K",
 		"short num unit digits": "3",
-
 		"how to use": "How to Use",
 		"about": "About This Tool",
 		"sleep score table": "Sleep Score Table",
@@ -492,7 +516,6 @@
 		"aim dozing": "When there is regular vibration, it will be judged as \"$t(dozing)\". Placing the tracking device near your pillow makes it easier to achieve. If you want to target it intentionally, apply light vibrations to the tracking device once per minute.",
 		"aim snoozing": "When you toss and turn moderately, it will be judged as \"$t(snoozing)\". If you want to target it intentionally, apply light vibrations once every 10 minutes.",
 		"aim slumbering": "When there is little vibration, it will be judged as \"$t(slumbering)\". Placing the tracking device at a distance makes it easier to achieve. If you want to target it intentionally, avoid giving vibrations as much as possible, but give vibrations once every 6 hours.",
-
 		"settings": "Settings",
 		"change language": "Change Language",
 		"custom icon": "Custom Icon",
@@ -503,7 +526,6 @@
 		"custom icon invalid url": "Please enter a valid URL.",
 		"custom icon id not found": "URL must include @ID1@, @ID2@, @ID3@, or @ID4@.",
 		"custom icon invalid message": "The URL for the custom icon is not valid. Please leave it blank or set the correct value.",
-
 		"ok": "OK",
 		"close": "Close",
 		"cancel": "Cancel",
@@ -515,7 +537,6 @@
 		"duplicate": "Duplicate",
 		"delete": "Delete",
 		"share": "Share",
-
 		"details": "Details",
 		"research area": "Research area",
 		"strength": "Snorlax strength",
@@ -547,7 +568,6 @@
 		"expert ing effect": "Ingredient +1",
 		"expert ing effect2": "(Ing specialty sometimes +2)",
 		"expert skill effect": "Main skill x1.25",
-
 		"none": "None",
 		"cresselia on your team": "Sleep with Cresselia",
 		"sleep twice": "Sleep twice a day",
@@ -575,14 +595,11 @@
 		"strength too much": "Too much snorlax strength.",
 		"next strength to get 1 more pokemon": "If you gain <strength2/> strength by the second sleep, you will encounter <count2/> Pokémon during the second sleep session (Only when the first sleep score is <score1/>). ",
 		"border is not fixed": "The drowsy power required for the specified number of Pokémon to appear is still being determined. If the specified number of Pokémon appears with different scores or a different amount of power than shown, feel free to report it.",
-
 		"dozing": "Dozing Type",
 		"snoozing": "Snoozing Type",
 		"slumbering": "Slumbering Type",
-
 		"first sleep": "First sleep",
 		"second sleep": "Second sleep",
-
 		"pwa notice": "Add '{{app}}' to your home screen for fast access.",
 		"add to home screen": "Add to Home Screen",
 		"later": "Later",
@@ -592,11 +609,9 @@
 		"push share icon": "Press <share/> located at the bottom of the Safari. (If you cannot find the icon, close this popup and scroll upward)",
 		"select add to home screen": "Select [Add to Home Screen <add/>] from the menu.",
 		"copied": "Copied to the clipboard",
-
 		"rp": "RP",
 		"strength2": "Strength",
 		"rating": "Rating",
-
 		"go to strength tab to show the current condition values": "Please go to the [$t(strength2)] tab to display the strength, ingredients and skill count corresponding to the current conditions.",
 		"strength, ingredients, skill count": "Strength, ingredients and skill count",
 		"the amount under the following condition": "We are showing the amount under the following conditions.",
@@ -646,7 +661,6 @@
 		"high chance": "High",
 		"additional candy": "Additional candy acquisition chance",
 		"additional candy description": "Chance to obtain additional candy (from $t(skill level) 6)",
-
 		"box": "Box",
 		"parameter": "Parameter",
 		"add to box": "Add to box",
@@ -659,7 +673,6 @@
 		"no pokemon found": "No Pokémon matching the specified criteria were found.",
 		"no ingredient": "Configured not to collect ingredients.",
 		"no skill": "Configured not to trigger skills.",
-
 		"export message1": "The Pokémon information in the box is saved in the browser and will not be transferred to another environment.",
 		"export message2": "To transfer the Pokémon in the box to another environment, please import the following data into the target environment.",
 		"export notice": "It is recommended to periodically export the Pokémon data in the box.",
@@ -669,11 +682,9 @@
 		"import message": "Paste the exported data and press the [Import] button.",
 		"failed to import": "Failed to import.",
 		"imported N pokemon": "Imported {{n}} Pokémon.",
-
 		"delete all": "Delete all",
 		"delete all message": "Are you sure you want to delete all the Pokémon in the box?",
 		"deleted all pokemon": "Deleted all the Pokémon in the box.",
-
 		"period": "Period",
 		"1hour": "1 hour",
 		"3hours": "3 hours",
@@ -765,7 +776,6 @@
 		"recipe bonus help": "Please specify the recipe bonus for frequently made meals. Recipe bonus typically depends on the number of ingredients, but some recipes may have higher bonus values. For details, see the <raenonx>Recipes / Dishes (RaenonX)</raenonx>.",
 		"recipe strength help": "This value is used to convert ingredients into strength amounts, assuming 80% are used in the recipe and 20% are surplus.",
 		"recipe bonus list": "https://pks.raenonx.cc/en/meal",
-
 		"sleep score": "Sleep score",
 		"help efficiency": "Help efficiency",
 		"full inventory while sleeping (short)": "Snack",
@@ -782,7 +792,6 @@
 		"always 81%+": "Always 81%+",
 		"charge energy not implemented": "Currently, energy recovery via Charge Energy S is not included in the calculations.",
 		"berry juice assumption": "The Berry Juice acquisition rate uses the RaenonX tentative value (20%).",
-
 		"help yield": "Yield",
 		"help yield description": "The average number of berries and ingredients collected over {{n}} helps.",
 		"helps for cap": "Required helps for cap",
@@ -791,7 +800,6 @@
 		"required helper boost description": "The average number of $t(skills.Helper Boost) triggers needed to reach the 999 $t(berry) and $t(ingredient) cap, after entering $t(sneaky snacking) mode due to a full $t(carry limit).",
 		"different species": "Different species of same type",
 		"helps per skill": "$t(help count) per skill trigger",
-
 		"pokemon": "Pokémon",
 		"level": "Level",
 		"berry": "Berry",
@@ -831,17 +839,14 @@
 		"before this time": "Before this time",
 		"this time": "This time",
 		"after this time": "After this time",
-
 		"evolved once": "Evolved once",
 		"evolved twice": "Evolved twice",
 		"not evolved": "Not evolved",
-
 		"200 hours-": "less than 200 hours",
 		"200 hours+": "200-500 hours",
 		"500 hours+": "500-1000 hours",
 		"1000 hours+": "1000-2000 hours",
 		"2000 hours+": "2000 hours or more",
-
 		"exp to go1": "",
 		"exp to go2": "EXP to go",
 		"simple": "Simple",
@@ -863,14 +868,12 @@
 		"every day": "Every day",
 		"mini candy boost": "Mini",
 		"normal candy boost": "Holiday",
-
 		"turn candy": "Candy Table",
 		"required candy": "Required candy",
 		"handy candy": "Handy candy",
 		"type candy": "Type candy",
 		"sufficient candy": "You have enough Pokémon candies. No need to use handy candy or type candy.",
 		"insufficient n candy": "You are short {{n}} candies.",
-
 		"strength of x": "Strength of {{x}}",
 		"helping bonus addition": "$t(subskill.Helping Bonus) effect",
 		"helping bonus addition label": "Add other members' strength gained through this Pokémon's [Helping Bonus]",
@@ -913,11 +916,9 @@
 			"not triggered": "The main skill is not triggered in this setting.",
 			"unknown": "The main skill has not been determined yet."
 		},
-
 		"rate subskill and nature": "Rate subskills and nature",
 		"rating detail1": "We evaluate subskill and nature tendencies on a scale of 0 to 100 points. For example, in the case of 'berries', the subskill or nature that picks up the most berries are treated as 100 points. We calculate the score based on how much the amount of 'berries' your Pokémon picks up is compared to 100 points.",
 		"rating detail2": "For Pokémon specialized in berries, it's desirable for their berry score to be high, and for Pokémon specialized in skills, it's desirable for their skill score to be high. Please understand that this is a simple scoring system because we do not consider the following information for the evaluation: Pokémon species, ingredients, skill levels, certain subskills (bonus or inventory), and certain natures (EXP gains or energy recovery).",
-
 		"on": "ON",
 		"off": "OFF",
 		"evolve": "Evolve",
@@ -938,16 +939,13 @@
 		"total strength": "Total strength",
 		"skill count": "Skill count",
 		"total": "Total",
-
 		"select subskill at level xxx": "Select sub skill at <level/>",
-
 		"about1": "This tool is an unofficial tool developed by <profile>nitoyon</profile>.",
 		"profile": "http://tech.nitoyon.com/en/about/",
 		"x username": "nitoyon1",
 		"about2": "If you have bug reports or improvement suggestions, please contact X (twitter) <x>@nitoyon1</x> or <github>GitHub repository</github>.",
 		"about3": "I am referring to the data from '<wiki>ポケモンスリープ攻略・検証Wiki</wiki>', '<rp>RP collection project</rp>' and '<raenonx>RaenonX</raenonx>'.",
 		"about4": "The ingredient icon was created by ちゃんりわ.",
-
 		"skills": {
 			"Ingredient Magnet S": "Ingredient Magnet S",
 			"Ingredient Magnet S (Present)": "Present (Ingredient Magnet S)",
@@ -985,7 +983,6 @@
 			"Versatile": "Versatile",
 			"unknown": "(Unknown)"
 		},
-
 		"subskill": {
 			"Gold colored": "Gold",
 			"Berry Finding S": "Berry Finding S",
@@ -994,29 +991,23 @@
 			"Helping Bonus": "Helping Bonus",
 			"Research EXP Bonus": "Research EXP Bonus",
 			"Sleep EXP Bonus": "Sleep EXP Bonus",
-
 			"Skill Level Up": "Skill Level Up",
 			"Skill Level Up M": "Skill Level Up M",
 			"Skill Level Up S": "Skill Level Up S",
-
 			"Skill Trigger": "Skill Trigger",
 			"Skill Trigger M": "Skill Trigger M",
 			"Skill Trigger S": "Skill Trigger S",
-
 			"Helping Speed": "Helping Speed",
 			"Helping Speed M": "Helping Speed M",
 			"Helping Speed S": "Helping Speed S",
-
 			"Ingredient Finder": "Ingredient Finder",
 			"Ingredient Finder M": "Ingredient Finder M",
 			"Ingredient Finder S": "Ingredient Finder S",
-
 			"Inventory Up": "Inventory Up",
 			"Inventory Up L": "Inventory Up L",
 			"Inventory Up M": "Inventory Up M",
 			"Inventory Up S": "Inventory Up S"
 		},
-
 		"natures": {
 			"Bashful": "Bashful",
 			"Hardy": "Hardy",
@@ -1052,7 +1043,6 @@
 			"Speed of help": "Speed of help",
 			"Ingredient finding": "Ingredient finding"
 		},
-
 		"types": {
 			"normal": "Normal",
 			"fire": "Fire",
@@ -1073,7 +1063,6 @@
 			"steel": "Steel",
 			"fairy": "Fairy"
 		},
-
 		"generation": {
 			"Kanto": "Gen 1 (Kanto)",
 			"Johto": "Gen 2 (Johto)",
@@ -1085,7 +1074,6 @@
 			"Galar": "Gen 8 (Galar)",
 			"Paldea": "Gen 9 (Paldea)"
 		},
-
 		"pokemons": {
 			"Bulbasaur": "Bulbasaur",
 			"Ivysaur": "Ivysaur",

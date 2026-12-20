@@ -10,6 +10,7 @@ import {
 	pickInitialIngredientsSettings,
 } from "./types/CookingTypes";
 import { TRIAL_COUNT_OPTIONS } from "./types/MultiTrialTypes";
+import { normalizeResearchRewardSettings } from "./types/ResearchRewardTypes";
 import {
 	MAX_TEAM_SIZE,
 	type SerializedTeam,
@@ -1432,7 +1433,7 @@ export function loadConfigFromStorage(): SimulationConfig {
 			? parsed.startDayOfWeek
 			: DEFAULT_SIMULATION_CONFIG.startDayOfWeek;
 
-		return {
+		const normalizedConfig: SimulationConfig = {
 			seed: parsed.seed,
 			initialEnergy: parsed.initialEnergy,
 			simulationDays,
@@ -1442,6 +1443,12 @@ export function loadConfigFromStorage(): SimulationConfig {
 					: DEFAULT_SIMULATION_CONFIG.pityProc,
 			startDayOfWeek: resolveStartDayOfWeek(simulationDays, startDayOfWeek),
 		};
+		if (parsed.researchRewardSettings !== undefined) {
+			normalizedConfig.researchRewardSettings = normalizeResearchRewardSettings(
+				parsed.researchRewardSettings,
+			);
+		}
+		return normalizedConfig;
 	} catch {
 		return DEFAULT_SIMULATION_CONFIG;
 	}
