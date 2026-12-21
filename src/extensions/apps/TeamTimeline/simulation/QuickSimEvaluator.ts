@@ -91,7 +91,14 @@ const HELPING_CACHE_LIMIT = 64;
 /** メインスレッドで評価するとき、描画のために処理を譲る間隔 */
 const YIELD_INTERVAL_MS = 50;
 /** 期間全体の配置が必要な起用方法 */
-const PERIOD_USAGE_MODES = new Set(["firstHalf", "secondHalf"]);
+const PERIOD_USAGE_MODES = new Set([
+	"firstHalf",
+	"secondHalf",
+	"firstHalfSleep",
+	"firstHalfDaytime",
+	"secondHalfSleep",
+	"secondHalfDaytime",
+]);
 
 function waitNextTick(): Promise<void> {
 	return new Promise((resolve) => {

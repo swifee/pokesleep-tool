@@ -614,6 +614,59 @@ describe("buildQuickSimSchedule with usage modes", () => {
 		}
 	});
 
+	it("places a second-half daytime member in the daytime of the later days first", () => {
+		// 25% over 4 days = 1440min. Daytime in the second half holds 1920min,
+		// so the member fills the last day's daytime and the tail of day 2's.
+		const list = modeMembers([25, "secondHalfDaytime"], [100, "even"]);
+		const days = 4;
+		const schedule = buildMultiOrThrow(list, days);
+		expectMultiValid(schedule, list, days);
+		const spans = (dayIndex: number) =>
+			segmentsOf(schedule, dayIndex, 200).map(({ startMinute, endMinute }) => [
+				startMinute,
+				endMinute,
+			]);
+		expect(spans(0)).toEqual([]);
+		expect(spans(1)).toEqual([]);
+		expect(spans(2)).toEqual([[960, MINUTES_PER_DAY]]);
+		expect(spans(3)).toEqual([[SLEEP_MINUTES, MINUTES_PER_DAY]]);
+	});
+
+	it("places a second-half sleep member in the later nights, then earlier nights", () => {
+		// 25% over 4 days = 1440min = three full nights. The second half holds
+		// two nights, so the remaining night comes from the first half (day 1,
+		// the latest night there) before any daytime is used.
+		const list = modeMembers([25, "secondHalfSleep"], [100, "even"]);
+		const days = 4;
+		const schedule = buildMultiOrThrow(list, days);
+		expectMultiValid(schedule, list, days);
+		const spans = (dayIndex: number) =>
+			segmentsOf(schedule, dayIndex, 200).map(({ startMinute, endMinute }) => [
+				startMinute,
+				endMinute,
+			]);
+		expect(spans(0)).toEqual([]);
+		expect(spans(1)).toEqual([[0, SLEEP_MINUTES]]);
+		expect(spans(2)).toEqual([[0, SLEEP_MINUTES]]);
+		expect(spans(3)).toEqual([[0, SLEEP_MINUTES]]);
+	});
+
+	it("places a first-half daytime member in the daytime of the earlier days first", () => {
+		const list = modeMembers([25, "firstHalfDaytime"], [100, "even"]);
+		const days = 4;
+		const schedule = buildMultiOrThrow(list, days);
+		expectMultiValid(schedule, list, days);
+		const spans = (dayIndex: number) =>
+			segmentsOf(schedule, dayIndex, 200).map(({ startMinute, endMinute }) => [
+				startMinute,
+				endMinute,
+			]);
+		expect(spans(0)).toEqual([[SLEEP_MINUTES, MINUTES_PER_DAY]]);
+		expect(spans(1)).toEqual([[SLEEP_MINUTES, 960]]);
+		expect(spans(2)).toEqual([]);
+		expect(spans(3)).toEqual([]);
+	});
+
 	it("keeps continuing members in their lanes when a first-half member hands over to a second-half member", () => {
 		// Four 100% members plus 30% first half and 70% second half over 4 days:
 		// the two partial members share one lane (first half 1728min, then second half
