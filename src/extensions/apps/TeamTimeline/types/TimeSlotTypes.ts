@@ -146,8 +146,28 @@ export interface SimulationConfig {
 	pityProc: boolean;
 	/** 集計期間の開始曜日（日曜は料理ルールが変わる） */
 	startDayOfWeek: Weekday;
+	/**
+	 * シミュレーション開始時点の累積カビゴンエナジー（EP）。
+	 * 週の途中から残り日数を計算するときに現在のEPを入れる。
+	 * 省略時・旧設定では 0（週初めから計算する従来動作）。
+	 */
+	initialSnorlaxEP?: number;
 	/** リサーチ報酬シミュレーション設定（省略時は既定値を使用） */
 	researchRewardSettings?: ResearchRewardSettings;
+}
+
+/** 開始時EPとして受け付ける最大値（入力ミスによる異常値の抑止） */
+export const MAX_INITIAL_SNORLAX_EP = 100_000_000;
+
+/**
+ * 開始時EPを安全な範囲に丸める。
+ * 未指定・不正値（NaN、負数、非数値）は 0 とする。
+ */
+export function normalizeInitialSnorlaxEP(value: unknown): number {
+	if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+		return 0;
+	}
+	return Math.min(MAX_INITIAL_SNORLAX_EP, Math.floor(value));
 }
 
 /** シミュレーション日数の最小値 */
@@ -202,6 +222,7 @@ export const DEFAULT_SIMULATION_CONFIG: SimulationConfig = {
 	simulationDays: MIN_SIMULATION_DAYS,
 	pityProc: true,
 	startDayOfWeek: MONDAY,
+	initialSnorlaxEP: 0,
 };
 
 /**

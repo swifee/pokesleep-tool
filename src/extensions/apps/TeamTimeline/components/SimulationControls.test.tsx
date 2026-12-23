@@ -41,6 +41,8 @@ interface TextFieldProps {
 	value?: string | number;
 	onChange?: React.ChangeEventHandler<HTMLInputElement>;
 	disabled?: boolean;
+	"data-testid"?: string;
+	inputProps?: Record<string, string>;
 }
 
 interface SelectProps extends ChildrenProps {
@@ -109,13 +111,21 @@ vi.mock("@mui/material", () => ({
 			{label}
 		</div>
 	),
-	TextField: ({ type, value, onChange, disabled }: TextFieldProps) => (
+	TextField: ({
+		type,
+		value,
+		onChange,
+		disabled,
+		inputProps,
+		...rest
+	}: TextFieldProps) => (
 		<input
 			type={type ?? "text"}
 			value={value}
 			onChange={onChange}
 			disabled={disabled}
-			aria-label="seed-input"
+			aria-label={inputProps?.["aria-label"] ?? "seed-input"}
+			{...rest}
 		/>
 	),
 	Select: ({
@@ -515,6 +525,21 @@ describe("SimulationControls", () => {
 				.getByRole("button", { name: "シミュレーション" })
 				.getAttribute("aria-valuenow"),
 		).toBe("65");
+	});
+
+	it("reports initial Snorlax EP input, accepting comma separators", () => {
+		const onInitialSnorlaxEPChange = vi.fn();
+		renderControls({
+			initialSnorlaxEP: 0,
+			onInitialSnorlaxEPChange,
+		});
+
+		const input = screen.getByTestId("initial-snorlax-ep-input");
+		fireEvent.change(input, { target: { value: "5,430,000" } });
+		expect(onInitialSnorlaxEPChange).toHaveBeenCalledWith(5_430_000);
+
+		fireEvent.change(input, { target: { value: "" } });
+		expect(onInitialSnorlaxEPChange).toHaveBeenCalledWith(0);
 	});
 
 	it("uses lighter progress track color while loading", () => {

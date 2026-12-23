@@ -619,6 +619,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 				startDayOfWeek: state.simulationConfig.startDayOfWeek,
 				timeSlots: state.timeSlots,
 				researchRewardSettings: state.simulationConfig.researchRewardSettings,
+				initialSnorlaxEP: state.simulationConfig.initialSnorlaxEP,
 			}),
 		[
 			state.bonusSettings,
@@ -628,6 +629,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 			state.simulationConfig.pityProc,
 			state.simulationConfig.startDayOfWeek,
 			state.simulationConfig.researchRewardSettings,
+			state.simulationConfig.initialSnorlaxEP,
 			state.timeSlots,
 		],
 	);
@@ -1389,6 +1391,15 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 	const handleStartDayOfWeekChange = useCallback((startDayOfWeek: Weekday) => {
 		dispatch({ type: "updateSimulationConfig", config: { startDayOfWeek } });
 	}, []);
+	const handleInitialSnorlaxEPChange = useCallback(
+		(initialSnorlaxEP: number) => {
+			dispatch({
+				type: "updateSimulationConfig",
+				config: { initialSnorlaxEP },
+			});
+		},
+		[],
+	);
 	const handlePityProcChange = useCallback(
 		(_event: React.ChangeEvent<HTMLInputElement>, checked: boolean) => {
 			dispatch({
@@ -3229,6 +3240,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 									seed={state.simulationConfig.seed}
 									simulationDays={state.simulationConfig.simulationDays}
 									startDayOfWeek={state.simulationConfig.startDayOfWeek}
+									initialSnorlaxEP={state.simulationConfig.initialSnorlaxEP}
 									multiTrialCount={state.multiTrialCount}
 									simulationLoading={quickSim.simulationLoading}
 									simulationProgress={quickSim.simulationProgress}
@@ -3242,6 +3254,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 									onSeedChange={handleSeedChange}
 									onSimulationDaysChange={handleSimulationDaysChange}
 									onStartDayOfWeekChange={handleStartDayOfWeekChange}
+									onInitialSnorlaxEPChange={handleInitialSnorlaxEPChange}
 									onTrialCountChange={handleTrialCountChange}
 									onRunSimulation={quickSim.onRunSimulation}
 								/>
@@ -3325,6 +3338,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 							seed={state.simulationConfig.seed}
 							simulationDays={state.simulationConfig.simulationDays}
 							startDayOfWeek={state.simulationConfig.startDayOfWeek}
+							initialSnorlaxEP={state.simulationConfig.initialSnorlaxEP}
 							multiTrialCount={state.multiTrialCount}
 							simulationLoading={state.simulationLoading}
 							simulationProgress={simulationProgress}
@@ -3338,6 +3352,7 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 							onSeedChange={handleSeedChange}
 							onSimulationDaysChange={handleSimulationDaysChange}
 							onStartDayOfWeekChange={handleStartDayOfWeekChange}
+							onInitialSnorlaxEPChange={handleInitialSnorlaxEPChange}
 							onTrialCountChange={handleTrialCountChange}
 							onRunSimulation={handleRunSimulation}
 						/>
@@ -3606,6 +3621,9 @@ export default function TeamTimelineApp({ onAppChange }: TeamTimelineAppProps) {
 												noCollectCells={state.noCollectCells}
 												box={timelineRuntimeBox}
 												bonusSettings={state.bonusSettings}
+												initialSnorlaxEP={
+													state.simulationConfig.initialSnorlaxEP
+												}
 												onSwapClick={handleSwapClick}
 												onNoCollectToggle={handleNoCollectToggle}
 												onSwapSeriesMove={handleSwapSeriesMove}
