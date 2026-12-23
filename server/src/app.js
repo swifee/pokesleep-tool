@@ -146,8 +146,10 @@ function validateKvEntries(value) {
 		}
 		// Conditional write: { value, baseVersion, clientUpdatedAt }.
 		// The write is applied only when the server version still equals
-		// baseVersion (or the client edit is newer than the server value),
-		// so a stale device cannot overwrite newer settings.
+		// baseVersion. clientUpdatedAt is accepted for compatibility with
+		// older clients but never overrides a version mismatch: a page
+		// left open can produce a fresh edit timestamp for stale content,
+		// so the server value always wins on mismatch.
 		if (
 			typeof v !== "object" ||
 			Array.isArray(v) ||
@@ -350,11 +352,7 @@ function putKvEntries(db, actor, userId, entries) {
 			const value = conditional ? conditional.value : entry;
 			if (conditional) {
 				const current = getKvKey(db, userId, key);
-				const clientNewer =
-					typeof conditional.clientUpdatedAt === "string" &&
-					current.updatedAt !== null &&
-					conditional.clientUpdatedAt > current.updatedAt;
-				if (current.version !== conditional.baseVersion && !clientNewer) {
+				if (current.version !== conditional.baseVersion) {
 					// The server value moved on since this device loaded it:
 					// keep the newer server value and report the conflict
 					// instead of silently overwriting it with a stale edit.

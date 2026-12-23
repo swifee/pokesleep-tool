@@ -239,7 +239,9 @@ test("conditional kv write rejects stale baseVersion", async () => {
 	assert.equal(fresh.json.ok, true);
 	assert.equal(fresh.json.applied.guard.version, 2);
 
-	// A newer client edit wins even with a stale baseVersion.
+	// A newer client edit timestamp does not win with a stale
+	// baseVersion: a page left open can stamp stale content as a fresh
+	// edit, so the server value always wins on version mismatch.
 	const newer = await request(base, "PUT", "/api/kv", {
 		body: {
 			user: 1,
@@ -252,22 +254,39 @@ test("conditional kv write rejects stale baseVersion", async () => {
 			},
 		},
 	});
-	assert.equal(newer.json.ok, true);
+	assert.equal(newer.json.ok, false);
+	assert.equal(newer.json.conflicts.length, 1);
+	assert.equal(newer.json.conflicts[0].value, "server-v2");
 	const afterNewer = await request(base, "GET", "/api/kv?user=1");
-	assert.equal(afterNewer.json.entries.guard, "newer-local");
+	assert.equal(afterNewer.json.entries.guard, "server-v2");
 
-	// Agent API: baseVersion mismatch is a 409.
+	// Agent API: baseVersion mismatch is a 409, even with a newer
+	// client edit timestamp.
 	const agentConflict = await request(
 		base,
 		"PUT",
 		"/api/agent/kv/guard?user=1",
 		{
 			headers: agentHeaders,
-			body: { user: 1, value: "agent-stale", baseVersion: 1 },
+			body: {
+				user: 1,
+				value: "agent-stale",
+				baseVersion: 1,
+				clientUpdatedAt: "2999-01-01T00:00:00.000Z",
+			},
 		},
 	);
 	assert.equal(agentConflict.status, 409);
-	assert.equal(agentConflict.json.current.value, "newer-local");
+	assert.equal(agentConflict.json.current.value, "server-v2");
+
+	// Agent API: matching baseVersion applies.
+	const agentFresh = await request(base, "PUT", "/api/agent/kv/guard?user=1", {
+		headers: agentHeaders,
+		body: { user: 1, value: "agent-v3", baseVersion: 2 },
+	});
+	assert.equal(agentFresh.status, 200);
+	assert.equal(agentFresh.json.value, "agent-v3");
+	assert.equal(agentFresh.json.version, 3);
 });
 
 test("validation errors", async () => {
