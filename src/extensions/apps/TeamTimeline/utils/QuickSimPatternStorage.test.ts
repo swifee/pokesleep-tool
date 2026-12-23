@@ -17,6 +17,11 @@ describe("QuickSimPatternStorage", () => {
 		localStorage.setItem("PstTeamTimelineQuickSimV1", "members-a");
 		localStorage.setItem("PstTeamTimelineCookingSettings", "salad");
 		localStorage.setItem("PstTeamTimelineBonusSettings", "ice-x3");
+		// 開始時EPは Config の中に入るため、パターンのスナップショットに含まれる
+		localStorage.setItem(
+			"PstTeamTimelineConfig",
+			JSON.stringify({ initialSnorlaxEP: 5_430_000 }),
+		);
 		localStorage.setItem("Unrelated", "keep");
 
 		const pattern = saveQuickSimPattern("ホリデー2026 サラダ氷×3");
@@ -25,6 +30,7 @@ describe("QuickSimPatternStorage", () => {
 			PstTeamTimelineQuickSimV1: "members-a",
 			PstTeamTimelineCookingSettings: "salad",
 			PstTeamTimelineBonusSettings: "ice-x3",
+			PstTeamTimelineConfig: JSON.stringify({ initialSnorlaxEP: 5_430_000 }),
 		});
 
 		// Change current settings, then restore the pattern.
@@ -37,8 +43,10 @@ describe("QuickSimPatternStorage", () => {
 			"salad",
 		);
 		expect(localStorage.getItem("PstTeamTimelineBonusSettings")).toBe("ice-x3");
-		// Keys absent from the pattern are removed; unrelated keys stay.
-		expect(localStorage.getItem("PstTeamTimelineConfig")).toBeNull();
+		// Config（開始時EPを含む）も保存時の値へ戻る
+		expect(localStorage.getItem("PstTeamTimelineConfig")).toBe(
+			JSON.stringify({ initialSnorlaxEP: 5_430_000 }),
+		);
 		expect(localStorage.getItem("Unrelated")).toBe("keep");
 	});
 

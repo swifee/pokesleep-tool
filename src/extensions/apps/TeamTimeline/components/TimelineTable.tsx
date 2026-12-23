@@ -89,6 +89,8 @@ interface TimelineTableProps {
 	displayMode?: TimelineDisplayMode;
 	/** 入れ替え・回収しないの操作 UI を出さず、表示専用にする */
 	readOnly?: boolean;
+	/** 開始時点の累積カビゴンエナジー（日別累積EP表示の起点） */
+	initialSnorlaxEP?: number;
 }
 
 const TEAM_SLOT_KEYS = [
@@ -135,6 +137,7 @@ const TimelineTable = React.memo(
 		alwaysShowSwapButton = false,
 		displayMode = "detailed",
 		readOnly = false,
+		initialSnorlaxEP = 0,
 	}: TimelineTableProps) => {
 		const { t } = useTranslation();
 		const [swapDragSource, setSwapDragSource] =
@@ -256,7 +259,7 @@ const TimelineTable = React.memo(
 				}
 			}
 
-			let cumulativeEp = 0;
+			let cumulativeEp = Math.max(0, initialSnorlaxEP);
 			const shouldUseCookingTotals = result.cookingResult !== undefined;
 			for (const expandedSlot of expandedTimeline.expandedSlots) {
 				const slotResults =
@@ -313,6 +316,7 @@ const TimelineTable = React.memo(
 			pokemonById,
 			result.cookingResult,
 			result.slotResults,
+			initialSnorlaxEP,
 		]);
 
 		const isSameSwapCell = useCallback(
