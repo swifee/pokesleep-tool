@@ -373,6 +373,13 @@ export function calculateResearchRewardSummary(input: {
 	settings?: Partial<ResearchRewardSettings> | null;
 	/** イベント由来の睡眠リサーチゆめのかけら倍率（未指定時は 1） */
 	eventResearchDreamShardMultiplier?: number;
+	/**
+	 * 期間開始時点の累積カビゴンエナジー（EP）。
+	 * ねむけパワーとランクアップ報酬はこの値を起点に累積する。
+	 * 開始時点で既に到達しているランク分の報酬は含めない。
+	 * 未指定時は 0（従来動作）。
+	 */
+	initialSnorlaxEP?: number;
 }): ResearchRewardSummary {
 	const settings = normalizeResearchRewardSettings(
 		input.settings ?? DEFAULT_RESEARCH_REWARD_SETTINGS,
@@ -388,7 +395,12 @@ export function calculateResearchRewardSummary(input: {
 	const fieldIndex = normalizeResearchFieldIndex(input.fieldIndex);
 	const skillDreamShards = Math.max(0, input.skillDreamShards);
 
-	let cumulativeEP = 0;
+	let cumulativeEP =
+		typeof input.initialSnorlaxEP === "number" &&
+		Number.isFinite(input.initialSnorlaxEP) &&
+		input.initialSnorlaxEP > 0
+			? Math.floor(input.initialSnorlaxEP)
+			: 0;
 	let totalResearchDreamShards = 0;
 	let totalRankUpDreamShards = 0;
 	let totalResearchExp = 0;

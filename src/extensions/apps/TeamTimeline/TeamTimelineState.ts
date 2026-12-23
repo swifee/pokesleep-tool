@@ -33,6 +33,7 @@ import {
 	isWeekday,
 	migrateTimeSlot,
 	type NoCollectCellSetting,
+	normalizeInitialSnorlaxEP,
 	type PokemonSwap,
 	resolveStartDayOfWeek,
 	type SimulationConfig,
@@ -581,6 +582,9 @@ export function teamTimelineReducer(
 					action.config.simulationDays,
 				);
 			}
+			mergedConfig.initialSnorlaxEP = normalizeInitialSnorlaxEP(
+				mergedConfig.initialSnorlaxEP,
+			);
 			// 期間が1週間のときは開始曜日を月曜に固定する（最終日が日曜）
 			mergedConfig.startDayOfWeek = resolveStartDayOfWeek(
 				mergedConfig.simulationDays,
@@ -594,7 +598,12 @@ export function teamTimelineReducer(
 		case "loadSimulationConfig":
 			return {
 				...state,
-				simulationConfig: action.config,
+				simulationConfig: {
+					...action.config,
+					initialSnorlaxEP: normalizeInitialSnorlaxEP(
+						action.config.initialSnorlaxEP,
+					),
+				},
 			};
 		// Phase 3: シミュレーション実行
 		case "startSimulation":
@@ -1442,6 +1451,8 @@ export function loadConfigFromStorage(): SimulationConfig {
 					? parsed.pityProc
 					: DEFAULT_SIMULATION_CONFIG.pityProc,
 			startDayOfWeek: resolveStartDayOfWeek(simulationDays, startDayOfWeek),
+			// 旧設定（項目なし）では 0 として従来動作を保つ
+			initialSnorlaxEP: normalizeInitialSnorlaxEP(parsed.initialSnorlaxEP),
 		};
 		if (parsed.researchRewardSettings !== undefined) {
 			normalizedConfig.researchRewardSettings = normalizeResearchRewardSettings(

@@ -33,6 +33,7 @@ import {
 	getMealType,
 	MEAL_LABELS,
 	type NoCollectCellSetting,
+	normalizeInitialSnorlaxEP,
 	type PokemonSwap,
 	resolveStartDayOfWeek,
 	type SimulationConfig,
@@ -1809,6 +1810,7 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 		settings: config.researchRewardSettings,
 		eventResearchDreamShardMultiplier:
 			eventDreamShardBonus.researchDreamShardMultiplier,
+		initialSnorlaxEP: normalizeInitialSnorlaxEP(config.initialSnorlaxEP),
 	});
 
 	return {
@@ -1867,6 +1869,8 @@ export interface HelpingSimulationSnapshot {
 		researchExpBonusCount: number;
 	}[];
 	researchRewardSettings?: ResearchRewardSettings;
+	/** 期間開始時点の累積カビゴンエナジー（EP）。料理再計算でも同じ起点を使う */
+	initialSnorlaxEP: number;
 	seed: number;
 	startDayOfWeek: Weekday;
 	bonusSettings: TimelineBonusSettings;
@@ -1909,6 +1913,7 @@ export function runHelpingSimulation(
 			researchExpBonusCount: day.researchExpBonusCount,
 		})),
 		researchRewardSettings: input.config.researchRewardSettings,
+		initialSnorlaxEP: normalizeInitialSnorlaxEP(input.config.initialSnorlaxEP),
 		seed: input.config.seed,
 		startDayOfWeek,
 		bonusSettings: input.bonusSettings,
@@ -1965,6 +1970,7 @@ export function calculateSimulationMetricsWithCooking(
 		settings: snapshot.researchRewardSettings,
 		eventResearchDreamShardMultiplier:
 			eventDreamShardBonus.researchDreamShardMultiplier,
+		initialSnorlaxEP: snapshot.initialSnorlaxEP,
 	});
 
 	return {

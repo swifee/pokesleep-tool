@@ -465,6 +465,8 @@
 			"quick pattern delete confirm": "Delete pattern \"{{name}}\"?",
 			"quick pattern rename prompt": "New name",
 			"research reward settings": "Research Reward Settings",
+			"initial snorlax ep": "Starting EP",
+			"initial snorlax ep note": "When simulating the remaining days partway through the week, enter the current Snorlax energy. It is the starting point for Drowsy Power and rank-up rewards. Leave it at 0 to simulate from the start of the week.",
 			"research rank max": "Research Rank Cap (Max)",
 			"research rank max note": "When enabled, converts Research EXP 1:1 into Dream Shards and adds it to the total.",
 			"research dream shard multiplier": "Research Dream Shard Multiplier",
