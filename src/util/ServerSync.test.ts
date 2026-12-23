@@ -191,7 +191,12 @@ describe("syncTimelineKv", () => {
 		});
 		await syncTimelineKv(1);
 		expect(bodies).toEqual([
-			{ user: 1, entries: { PstTeamTimelineTeamSetsV1: "sets" } },
+			{
+				user: 1,
+				entries: {
+					PstTeamTimelineTeamSetsV1: { value: "sets", baseVersion: 0 },
+				},
+			},
 		]);
 	});
 
@@ -244,7 +249,6 @@ describe("syncTimelineKv", () => {
 				PstTeamTimelineTeamSetsV1: {
 					value: "changed",
 					baseVersion: 0,
-					clientUpdatedAt: expect.any(String),
 				},
 			},
 		});
@@ -269,7 +273,6 @@ describe("syncTimelineKv", () => {
 				PstStrenghParam: {
 					value: "v1",
 					baseVersion: 0,
-					clientUpdatedAt: expect.any(String),
 				},
 			},
 		});
@@ -332,7 +335,6 @@ describe("syncTimelineKv", () => {
 				PstStrenghParam: {
 					value: "before-switch",
 					baseVersion: 0,
-					clientUpdatedAt: expect.any(String),
 				},
 			},
 		});
@@ -347,7 +349,6 @@ describe("syncTimelineKv", () => {
 				PstStrenghParam: {
 					value: "before-disable",
 					baseVersion: 0,
-					clientUpdatedAt: expect.any(String),
 				},
 			},
 		});
@@ -391,15 +392,15 @@ describe("syncTimelineKv", () => {
 		alertSpy.mockRestore();
 	});
 
-	test("newer local edit is kept and pushed conditionally", async () => {
+	test("offline edit based on current server version is kept and pushed conditionally", async () => {
 		vi.useFakeTimers();
 		localStorage.setItem("PstTeamTimelineCookingSettings", "newer-local");
 		localStorage.setItem(
 			"PstSyncKvMeta",
 			JSON.stringify({
 				PstTeamTimelineCookingSettings: {
-					version: 1,
-					updatedAt: "2026-12-20T00:00:00.000Z",
+					version: 2,
+					updatedAt: "2026-12-20T02:00:00.000Z",
 					localUpdatedAt: "2026-12-20T03:00:00.000Z",
 				},
 			}),
@@ -435,10 +436,152 @@ describe("syncTimelineKv", () => {
 				PstTeamTimelineCookingSettings: {
 					value: "newer-local",
 					baseVersion: 2,
-					clientUpdatedAt: "2026-12-20T03:00:00.000Z",
 				},
 			},
 		});
+		alertSpy.mockRestore();
+	});
+	test("stale version with newer edit timestamp still loses to server on load", async () => {
+		vi.useFakeTimers();
+		// Regression: a page left open stamps stale content with a fresh
+		// edit time; that must not beat a newer server version.
+		localStorage.setItem("PstTeamTimelineCookingSettings", "stale-local");
+		localStorage.setItem(
+			"PstSyncKvMeta",
+			JSON.stringify({
+				PstTeamTimelineCookingSettings: {
+					version: 1,
+					updatedAt: "2026-12-20T00:00:00.000Z",
+					localUpdatedAt: "2999-01-01T00:00:00.000Z",
+				},
+			}),
+		);
+		const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+		const fetchMock = mockFetch(() => ({
+			entries: { PstTeamTimelineCookingSettings: "newer-server" },
+			meta: {
+				PstTeamTimelineCookingSettings: {
+					version: 2,
+					updatedAt: "2026-12-20T02:00:00.000Z",
+				},
+			},
+			initialized: true,
+		}));
+		await syncTimelineKv(1);
+		expect(localStorage.getItem("PstTeamTimelineCookingSettings")).toBe(
+			"newer-server",
+		);
+		expect(alertSpy).toHaveBeenCalled();
+		vi.advanceTimersByTime(1000);
+		expect(
+			fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT"),
+		).toHaveLength(0);
+		alertSpy.mockRestore();
+	});
+
+	test("push conflict adopts server value and notifies", async () => {
+		vi.useFakeTimers();
+		localStorage.setItem(
+			"PstSyncKvMeta",
+			JSON.stringify({
+				PstTeamTimelineCookingSettings: {
+					version: 1,
+					updatedAt: "2026-12-20T00:00:00.000Z",
+				},
+			}),
+		);
+		const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+		mockFetch((_url, init) => {
+			if (init?.method === "PUT") {
+				return {
+					ok: false,
+					applied: {},
+					conflicts: [
+						{
+							key: "PstTeamTimelineCookingSettings",
+							value: "server-wins",
+							version: 2,
+							updatedAt: "2026-12-20T02:00:00.000Z",
+						},
+					],
+				};
+			}
+			return {
+				entries: { PstTeamTimelineCookingSettings: "server-v1" },
+				meta: {
+					PstTeamTimelineCookingSettings: {
+						version: 1,
+						updatedAt: "2026-12-20T00:00:00.000Z",
+					},
+				},
+				initialized: true,
+			};
+		});
+		await syncTimelineKv(1);
+		localStorage.setItem("PstTeamTimelineCookingSettings", "stale-edit");
+		vi.advanceTimersByTime(800);
+		await vi.waitFor(() => {
+			expect(localStorage.getItem("PstTeamTimelineCookingSettings")).toBe(
+				"server-wins",
+			);
+		});
+		expect(alertSpy).toHaveBeenCalled();
+		alertSpy.mockRestore();
+	});
+
+	test("keepalive push conflict notice is shown on next load", async () => {
+		localStorage.setItem(
+			"PstSyncKvMeta",
+			JSON.stringify({
+				PstTeamTimelineCookingSettings: {
+					version: 1,
+					updatedAt: "2026-12-20T00:00:00.000Z",
+				},
+			}),
+		);
+		const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+		let putCount = 0;
+		mockFetch((_url, init) => {
+			if (init?.method === "PUT") {
+				putCount += 1;
+				return {
+					ok: false,
+					applied: {},
+					conflicts: [
+						{
+							key: "PstTeamTimelineCookingSettings",
+							value: "server-wins",
+							version: 2,
+							updatedAt: "2026-12-20T02:00:00.000Z",
+						},
+					],
+				};
+			}
+			return {
+				entries: {
+					PstTeamTimelineCookingSettings:
+						putCount > 0 ? "server-wins" : "server-v1",
+				},
+				meta: {
+					PstTeamTimelineCookingSettings: {
+						version: putCount > 0 ? 2 : 1,
+						updatedAt: "2026-12-20T02:00:00.000Z",
+					},
+				},
+				initialized: true,
+			};
+		});
+		await syncTimelineKv(1);
+		localStorage.setItem("PstTeamTimelineCookingSettings", "stale-edit");
+		window.dispatchEvent(new Event("pagehide"));
+		await vi.waitFor(() => {
+			expect(localStorage.getItem("PstTeamTimelineCookingSettings")).toBe(
+				"server-wins",
+			);
+		});
+		expect(alertSpy).not.toHaveBeenCalled();
+		await syncTimelineKv(1);
+		expect(alertSpy).toHaveBeenCalled();
 		alertSpy.mockRestore();
 	});
 });

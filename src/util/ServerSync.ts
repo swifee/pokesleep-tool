@@ -190,10 +190,7 @@ let originalStorageProto: Storage | null = null;
 let originalProtoSetItem: ((key: string, value: string) => void) | null = null;
 let originalProtoRemoveItem: ((key: string) => void) | null = null;
 let inFlightBoxMirror: Promise<void> | null = null;
-const pendingKv = new Map<
-	string,
-	{ value: string | null; clientUpdatedAt: string }
->();
+const pendingKv = new Map<string, string | null>();
 
 /**
  * Per-key sync metadata kept on this device (not synced itself):
@@ -233,17 +230,53 @@ function saveKvMeta(meta: KvMeta): void {
 	}
 }
 
-function notifyKvConflict(keys: string[], kept: "server" | "local"): void {
+const KV_CONFLICT_NOTICE_KEY = "PstSyncKvConflictNotice";
+
+function notifyKvConflict(keys: string[]): void {
 	if (keys.length === 0) {
 		return;
 	}
-	console.warn("settings sync conflict", kept, keys);
+	console.warn("settings sync conflict", "server", keys);
 	try {
 		window.alert(
-			kept === "server"
-				? `設定が他の端末で更新されていたため、新しい設定を優先しました（この端末の変更は反映されていません）: ${keys.join(", ")}`
-				: `設定が他の端末でも更新されていましたが、この端末の変更の方が新しいためこちらを採用しました: ${keys.join(", ")}`,
+			`設定が他の端末で更新されていたため、サーバー側の新しい設定を優先しました（この端末の変更は反映されていません）: ${keys.join(", ")}`,
 		);
+	} catch {
+		// ignore: notification is best-effort
+	}
+}
+
+/**
+ * 競合通知を次回読み込み時まで保留する。pagehide 等の keepalive 送信では
+ * その場で通知・再読み込みできないため、通知内容だけを残しておく。
+ */
+function stashKvConflictNotice(keys: string[]): void {
+	try {
+		const raw = localStorage.getItem(KV_CONFLICT_NOTICE_KEY);
+		const existing: unknown = raw ? JSON.parse(raw) : [];
+		const merged = new Set<string>(
+			Array.isArray(existing)
+				? existing.filter((k): k is string => typeof k === "string")
+				: [],
+		);
+		for (const key of keys) merged.add(key);
+		localStorage.setItem(KV_CONFLICT_NOTICE_KEY, JSON.stringify([...merged]));
+	} catch {
+		// ignore: notification is best-effort
+	}
+}
+
+function showStashedKvConflictNotice(): void {
+	try {
+		const raw = localStorage.getItem(KV_CONFLICT_NOTICE_KEY);
+		if (!raw) return;
+		localStorage.removeItem(KV_CONFLICT_NOTICE_KEY);
+		const parsed: unknown = JSON.parse(raw);
+		if (Array.isArray(parsed)) {
+			notifyKvConflict(
+				parsed.filter((k): k is string => typeof k === "string"),
+			);
+		}
 	} catch {
 		// ignore: notification is best-effort
 	}
@@ -264,15 +297,12 @@ export function flushPendingKv(keepalive = false): void {
 	}
 	const userId = activeKvUserId;
 	const meta = loadKvMeta();
-	const entries: Record<
-		string,
-		{ value: string | null; baseVersion: number; clientUpdatedAt: string }
-	> = {};
-	for (const [key, pending] of pendingKv) {
+	const entries: Record<string, { value: string | null; baseVersion: number }> =
+		{};
+	for (const [key, value] of pendingKv) {
 		entries[key] = {
-			value: pending.value,
+			value,
 			baseVersion: meta[key]?.version ?? 0,
-			clientUpdatedAt: pending.clientUpdatedAt,
 		};
 	}
 	pendingKv.clear();
@@ -320,12 +350,16 @@ export function flushPendingKv(keepalive = false): void {
 				}
 			}
 			saveKvMeta(nextMeta);
-			if (conflicts.length > 0 && !keepalive) {
-				notifyKvConflict(
-					conflicts.map((c) => c.key),
-					"server",
-				);
-				window.location.reload();
+			if (conflicts.length > 0) {
+				if (keepalive) {
+					// The page is going away; the server values are already
+					// adopted in localStorage, and the notice is shown on
+					// the next load instead of reloading now.
+					stashKvConflictNotice(conflicts.map((c) => c.key));
+				} else {
+					notifyKvConflict(conflicts.map((c) => c.key));
+					window.location.reload();
+				}
 			}
 		})
 		.catch((e: unknown) => {
@@ -394,7 +428,7 @@ function installKvHooks(): void {
 				localUpdatedAt: now,
 			};
 			saveKvMeta(meta);
-			pendingKv.set(key, { value, clientUpdatedAt: now });
+			pendingKv.set(key, value);
 			scheduleKvPush();
 		}
 	};
@@ -419,7 +453,7 @@ function installKvHooks(): void {
 				localUpdatedAt: now,
 			};
 			saveKvMeta(meta);
-			pendingKv.set(key, { value: null, clientUpdatedAt: now });
+			pendingKv.set(key, null);
 			scheduleKvPush();
 		}
 	};
@@ -487,14 +521,28 @@ export async function syncTimelineKv(
 		if (!initialized) {
 			const local = localKvEntries();
 			if (Object.keys(local).length > 0) {
+				// Conditional on version 0 so that another device claiming
+				// the server first is not overwritten by this upload.
+				const entries = Object.fromEntries(
+					Object.entries(local).map(([key, value]) => [
+						key,
+						{ value, baseVersion: 0 },
+					]),
+				);
 				const result = await requestJson<{
 					applied?: Record<
 						string,
 						{ version: number; updatedAt: string | null }
 					>;
+					conflicts?: {
+						key: string;
+						value: string | null;
+						version: number;
+						updatedAt: string | null;
+					}[];
 				}>("/kv", {
 					method: "PUT",
-					body: JSON.stringify({ user: userId, entries: local }),
+					body: JSON.stringify({ user: userId, entries }),
 				});
 				for (const [key, applied] of Object.entries(result.applied ?? {})) {
 					nextMeta[key] = {
@@ -503,11 +551,30 @@ export async function syncTimelineKv(
 						localUpdatedAt: nextMeta[key]?.localUpdatedAt,
 					};
 				}
+				const conflicts = result.conflicts ?? [];
+				if (conflicts.length > 0) {
+					applyingRemoteKv = true;
+					try {
+						for (const conflict of conflicts) {
+							if (conflict.value === null) {
+								localStorage.removeItem(conflict.key);
+							} else {
+								localStorage.setItem(conflict.key, conflict.value);
+							}
+							nextMeta[conflict.key] = {
+								version: conflict.version,
+								updatedAt: conflict.updatedAt,
+							};
+						}
+					} finally {
+						applyingRemoteKv = false;
+					}
+					notifyKvConflict(conflicts.map((c) => c.key));
+				}
 			}
 		} else {
 			const local = localKvEntries();
 			const serverWonConflicts: string[] = [];
-			const localWonConflicts: string[] = [];
 			applyingRemoteKv = true;
 			try {
 				for (const key of Object.keys(local)) {
@@ -522,11 +589,7 @@ export async function syncTimelineKv(
 							delete nextMeta[key];
 						} else {
 							// Created on this device while offline; push it.
-							pendingKv.set(key, {
-								value: local[key],
-								clientUpdatedAt:
-									localMeta[key]?.localUpdatedAt ?? new Date().toISOString(),
-							});
+							pendingKv.set(key, local[key]);
 						}
 					}
 				}
@@ -541,36 +604,32 @@ export async function syncTimelineKv(
 					const mine = localMeta[key];
 					const localValue = local[key];
 					const localEditedAt = mine?.localUpdatedAt;
-					const bothUpdated =
-						localValue !== undefined &&
-						localValue !== value &&
-						localEditedAt !== undefined &&
-						server.updatedAt !== null &&
-						(mine?.version ?? 0) < server.version;
 					if (
 						localValue !== undefined &&
 						localValue !== value &&
 						localEditedAt !== undefined &&
-						(server.updatedAt === null || localEditedAt > server.updatedAt) &&
-						(mine?.version ?? 0) <= server.version
+						(mine?.version ?? 0) === server.version
 					) {
-						// This device's edit is the newest: keep and push it
-						// (conditional on the server version just read).
-						if (bothUpdated) {
-							localWonConflicts.push(key);
-						}
+						// Offline edit based on the current server version:
+						// keep and push it (conditional on that version).
 						nextMeta[key] = {
 							version: server.version,
 							updatedAt: server.updatedAt,
 							localUpdatedAt: localEditedAt,
 						};
-						pendingKv.set(key, {
-							value: localValue,
-							clientUpdatedAt: localEditedAt,
-						});
+						pendingKv.set(key, localValue);
 						continue;
 					}
-					if (bothUpdated) {
+					if (
+						localValue !== undefined &&
+						localValue !== value &&
+						localEditedAt !== undefined &&
+						(mine?.version ?? 0) !== server.version
+					) {
+						// Version mismatch: the server value always wins,
+						// however fresh this device's edit timestamp is. A
+						// page left open can stamp stale content as a new
+						// edit, so timestamps must not decide conflicts.
 						serverWonConflicts.push(key);
 					}
 					localStorage.setItem(key, value);
@@ -582,8 +641,7 @@ export async function syncTimelineKv(
 			} finally {
 				applyingRemoteKv = false;
 			}
-			notifyKvConflict(serverWonConflicts, "server");
-			notifyKvConflict(localWonConflicts, "local");
+			notifyKvConflict(serverWonConflicts);
 		}
 		saveKvMeta(nextMeta);
 	} catch (e) {
@@ -591,6 +649,7 @@ export async function syncTimelineKv(
 		return;
 	}
 
+	showStashedKvConflictNotice();
 	activeKvUserId = userId;
 	installKvHooks();
 	if (pendingKv.size > 0) {
