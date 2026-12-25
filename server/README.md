@@ -43,6 +43,10 @@ git-ignored。`scripts/deploy-vps.sh` はデプロイビルド時に自動で設
 
 ```sh
 cd server
+# ユーザーごとに専用トークンを分ける場合（推奨）
+AGENT_TOKEN_USER_1=<A用トークン> AGENT_TOKEN_USER_2=<M用トークン> npm start
+
+# 全ユーザー共通トークンを使う場合（併用も可）
 AGENT_TOKEN=<生成したトークン> npm start
 ```
 
@@ -53,8 +57,11 @@ AGENT_TOKEN=<生成したトークン> npm start
 | `PORT` | `3002` | listen ポート |
 | `HOST` | `127.0.0.1` | listen アドレス |
 | `DB_PATH` | `server/data/pokesleep.db` | SQLite ファイルのパス（親ディレクトリは自動作成） |
-| `AGENT_TOKEN` | （未設定） | エージェント API の Bearer トークン。未設定だとエージェント API は 503 |
+| `AGENT_TOKEN` | （未設定） | 全ユーザー共通のエージェント API Bearer トークン |
+| `AGENT_TOKEN_USER_<id>` | （未設定） | 指定ユーザー（例: `AGENT_TOKEN_USER_1`, `AGENT_TOKEN_USER_2`）専用の Bearer トークン。他ユーザーへの操作は 403、`/api/agent/log` は自ユーザーの履歴のみ返す |
 
+`AGENT_TOKEN` と `AGENT_TOKEN_USER_<id>` がすべて未設定だとエージェント API は 503 を返す。
+同じトークン文字列を複数の変数に重複設定した場合は起動時にエラーとなる。
 トークンは十分に長いランダム文字列を生成して使う（例: `openssl rand -hex 32`）。
 実値をリポジトリにコミットしないこと。
 
@@ -99,8 +106,9 @@ kv の `initialized` は「kv が1件でもある」とき `true`。
 
 ### エージェント API（Bearer トークン必須）
 
-`Authorization: Bearer <AGENT_TOKEN>` が必要。トークン不一致は 401、
-`AGENT_TOKEN` 未設定時は 503。
+`Authorization: Bearer <トークン>` が必要。トークン不一致は 401、
+ユーザー限定トークン（`AGENT_TOKEN_USER_<id>`）で別ユーザーへアクセスすると 403、
+トークンが1つも未設定のときは 503。
 
 | メソッド | パス | 説明 |
 | --- | --- | --- |
@@ -110,7 +118,7 @@ kv の `initialized` は「kv が1件でもある」とき `true`。
 | DELETE | `/api/agent/box/items` | `{ user, ids: [string] }` 論理削除 |
 | GET | `/api/agent/kv/:key?user=1` | `{ key, value \| null, version, updatedAt }`（未登録は `value: null, version: 0, updatedAt: null`） |
 | PUT | `/api/agent/kv/:key` | `{ user, value: string \| null }`。`null` は削除。更新後の状態を返す |
-| GET | `/api/agent/log?limit=100` | `{ log: [...] }` 新しい順。limit は 1〜1000 に丸める |
+| GET | `/api/agent/log?limit=100` | `{ log: [...] }` 新しい順。limit は 1〜1000 に丸める。ユーザー限定トークン時は自ユーザーのログのみ返す（`?user=` での絞り込みも可） |
 
 キーに `/` を含める場合は URL エンコードする（例: `/api/agent/kv/team%2Fsettings`）。
 
@@ -145,7 +153,8 @@ kv の `initialized` は「kv が1件でもある」とき `true`。
 
 1. リポジトリを VPS に配置し、Node.js 22.5 以上を用意する。
 2. トークンを生成し、`/etc/pokesleep-api.env` に
-   `AGENT_TOKEN=<生成したトークン>` と書いて `chmod 600` する。
+   `AGENT_TOKEN_USER_1=<A用トークン>` / `AGENT_TOKEN_USER_2=<M用トークン>`
+   （または共通の `AGENT_TOKEN=<生成したトークン>`）と書いて `chmod 600` する。
 3. [`deploy/pokesleep-api.service`](deploy/pokesleep-api.service) の
    パス（`WorkingDirectory`, `ExecStart` の node の場所、実行ユーザー）を
    環境に合わせて直し、`/etc/systemd/system/` に置いて
