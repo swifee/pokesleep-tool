@@ -191,7 +191,18 @@ describe("QuickSimMemberList", () => {
 		fireEvent.mouseDown(within(partial).getByRole("combobox"));
 		expect(
 			screen.getAllByRole("option").map((option) => option.textContent),
-		).toEqual(["均等", "前半", "後半", "睡眠", "日中", "残り"]);
+		).toEqual([
+			"均等",
+			"前半",
+			"後半",
+			"睡眠",
+			"日中",
+			"前半・睡眠",
+			"前半・日中",
+			"後半・睡眠",
+			"後半・日中",
+			"残り",
+		]);
 		fireEvent.click(screen.getByRole("option", { name: "睡眠" }));
 		expect(onChange).toHaveBeenLastCalledWith([
 			member(pikachu.id, 100),

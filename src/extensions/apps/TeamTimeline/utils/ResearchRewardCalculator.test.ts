@@ -253,6 +253,53 @@ describe("ResearchRewardCalculator", () => {
 				),
 			).toBeLessThanOrEqual(4);
 		});
+
+		it("開始時EPを起点に累積し、ねむけパワーとランクアップ報酬へ反映する", () => {
+			const dailyInputs = [
+				{
+					dayIndex: 0,
+					dayTotalEP: 300_000,
+					sleepScore: 100,
+					dreamShardBonusCount: 0,
+					researchExpBonusCount: 0,
+				},
+			];
+			const fromStart = calculateResearchRewardSummary({
+				fieldIndex: 0,
+				isGoodCampTicketSet: false,
+				skillDreamShards: 0,
+				dailyInputs,
+			});
+			const fromMidWeek = calculateResearchRewardSummary({
+				fieldIndex: 0,
+				isGoodCampTicketSet: false,
+				skillDreamShards: 0,
+				dailyInputs,
+				initialSnorlaxEP: 5_430_000,
+			});
+
+			expect(fromMidWeek.finalSnorlaxEP).toBe(5_730_000);
+			expect(fromMidWeek.dailyRewards[0].sleepSnorlaxEP).toBe(5_730_000);
+			expect(fromMidWeek.dailyRewards[0].drowsyPower).toBe(5_730_000 * 100);
+			// 開始時点で到達済みのランク分の報酬は含めず、期間中の増加分だけを数える
+			expect(fromMidWeek.rankUpDreamShards).toBe(
+				calculateCumulativeRankUpDreamShards(0, 5_730_000) -
+					calculateCumulativeRankUpDreamShards(0, 5_430_000),
+			);
+			expect(fromMidWeek.researchDreamShards).toBeGreaterThan(
+				fromStart.researchDreamShards,
+			);
+			// 不正な開始時EPは 0 として扱う
+			expect(
+				calculateResearchRewardSummary({
+					fieldIndex: 0,
+					isGoodCampTicketSet: false,
+					skillDreamShards: 0,
+					dailyInputs,
+					initialSnorlaxEP: -1,
+				}).finalSnorlaxEP,
+			).toBe(300_000);
+		});
 	});
 
 	describe("resolveEventDreamShardBonus", () => {

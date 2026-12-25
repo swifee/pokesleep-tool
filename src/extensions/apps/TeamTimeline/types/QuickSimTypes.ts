@@ -7,6 +7,10 @@ import { MAX_TEAM_SIZE } from "./TeamTimelineTypes";
  * - secondHalf: 集計期間の末尾に向けて、起用時間の合計に達するまで連続して起用する
  * - sleep: 毎日、就寝中を優先して起用する
  * - daytime: 毎日、起床後を優先して起用する
+ * - firstHalfSleep / firstHalfDaytime: 期間の前半を優先し、その中では
+ *   就寝中／起床後を優先して起用する（足りなければ前半の残り、次に後半へ回る）
+ * - secondHalfSleep / secondHalfDaytime: 期間の後半を優先し、その中では
+ *   就寝中／起床後を優先して起用する（足りなければ後半の残り、次に前半へ回る）
  * - remainder: 決まった時間帯を持たず、他の起用方法のメンバーをすべて配置した後に
  *   残った空きへ入れる
  */
@@ -16,6 +20,10 @@ export type QuickSimUsageMode =
 	| "secondHalf"
 	| "sleep"
 	| "daytime"
+	| "firstHalfSleep"
+	| "firstHalfDaytime"
+	| "secondHalfSleep"
+	| "secondHalfDaytime"
 	| "remainder";
 
 /** 起用方法の一覧（プルダウンの表示順） */
@@ -25,6 +33,10 @@ export const QUICK_SIM_USAGE_MODES: readonly QuickSimUsageMode[] = [
 	"secondHalf",
 	"sleep",
 	"daytime",
+	"firstHalfSleep",
+	"firstHalfDaytime",
+	"secondHalfSleep",
+	"secondHalfDaytime",
 	"remainder",
 ];
 
@@ -33,7 +45,8 @@ export const DEFAULT_QUICK_SIM_USAGE_MODE: QuickSimUsageMode = "even";
 
 /**
  * 起用方法ごとの配置の優先順位（小さいほど先に配置する）。
- * 前半 → 後半 → 就寝 → 日中 の順に固定配置し、均等は残った空きに詰め、
+ * 前半 → 後半 → 前半・睡眠 → 前半・日中 → 後半・睡眠 → 後半・日中 →
+ * 睡眠 → 日中 の順に固定配置し、均等は残った空きに詰め、
  * 残りは均等も含めて全員を置いた後の空きに詰める。
  */
 export const QUICK_SIM_USAGE_MODE_PRIORITY: Readonly<
@@ -41,10 +54,14 @@ export const QUICK_SIM_USAGE_MODE_PRIORITY: Readonly<
 > = {
 	firstHalf: 0,
 	secondHalf: 1,
-	sleep: 2,
-	daytime: 3,
-	even: 4,
-	remainder: 5,
+	firstHalfSleep: 2,
+	firstHalfDaytime: 3,
+	secondHalfSleep: 4,
+	secondHalfDaytime: 5,
+	sleep: 6,
+	daytime: 7,
+	even: 8,
+	remainder: 9,
 };
 
 /**
@@ -131,7 +148,7 @@ export interface QuickSimDaySchedule {
 
 /**
  * 集計期間全体の自動入れ替えスケジュール。
- * 前半・後半の起用方法があると日ごとに配置が変わるため、日ごとに区間列を持つ。
+ * 前半・後半を含む起用方法があると日ごとに配置が変わるため、日ごとに区間列を持つ。
  */
 export interface QuickSimSchedule {
 	/** 日ごと・枠ごとの区間列。dayLanes[dayIndex][laneIndex] */

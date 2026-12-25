@@ -7,11 +7,15 @@
  * 内部では期間全体を「枠 × 分」の格子で持ち、最後に区間列へ変換する。
  *
  * 方針:
- * 1. 起用方法が固定のメンバーを、前半 → 後半 → 就寝 → 日中 の順に先に配置する。
+ * 1. 起用方法が固定のメンバーを、前半 → 後半 → 前半・就寝 → 前半・日中 →
+ *    後半・就寝 → 後半・日中 → 就寝 → 日中 の順に先に配置する。
  *    - 前半: 期間の先頭から、期間全体の起用時間に達するまで連続して起用する。
  *    - 後半: 期間の末尾から遡って、期間全体の起用時間に達するまで連続して起用する。
  *    - 就寝: 毎日、就寝時刻から起用時間だけ連続して起用する。
  *    - 日中: 毎日、起床時刻から起用時間だけ連続して起用する（足りなければ就寝中へ回る）。
+ *    - 前半・就寝／前半・日中／後半・就寝／後半・日中: 希望の半分の中の
+ *      希望の時間帯を最優先し、足りなければもう一方の半分の同じ時間帯、
+ *      次に希望の半分の残りの時間帯、最後に残りへ回る。
  *    希望の時刻に空き枠がなければ、その方法の中で最も近い空きへずらす。
  * 2. 均等のメンバーは、残った空きに毎日同じ時間だけ詰める。前半・後半で日ごとの
  *    空きが偏るときは、足りない分を空きのある日に均等に振り分ける。
@@ -721,6 +725,58 @@ function* daytimeFirstMinutes(
 	}
 }
 
+/**
+ * 前半・後半と就寝・日中を組み合わせた起用方法の時刻列。
+ * 希望の半分×希望の時間帯 → もう一方の半分×希望の時間帯 →
+ * 希望の半分×残りの時間帯 → 残り の順に並べる。
+ * 前半は期間の先頭側から、後半は期間の末尾側から埋める。
+ * 1日の中では就寝中が [0, sleepMinutes)、日中が [sleepMinutes, 1440)。
+ */
+function* combinedHalfWindowMinutes(
+	dayCount: number,
+	sleepMinutes: number,
+	preferSecondHalf: boolean,
+	preferSleep: boolean,
+): Generator<number> {
+	const totalMinutes = dayCount * MINUTES_PER_DAY;
+	const midpoint = Math.floor(totalMinutes / 2);
+	const inPreferredHalf = (minute: number): boolean =>
+		preferSecondHalf ? minute >= midpoint : minute < midpoint;
+	const inPreferredWindow = (minute: number): boolean => {
+		const minuteInDay = minute % MINUTES_PER_DAY;
+		return preferSleep
+			? minuteInDay < sleepMinutes
+			: minuteInDay >= sleepMinutes;
+	};
+	const categories: readonly (readonly [boolean, boolean])[] = [
+		[true, true],
+		[false, true],
+		[true, false],
+		[false, false],
+	];
+	for (const [wantPreferredHalf, wantPreferredWindow] of categories) {
+		if (preferSecondHalf) {
+			for (let minute = totalMinutes - 1; minute >= 0; minute--) {
+				if (
+					inPreferredHalf(minute) === wantPreferredHalf &&
+					inPreferredWindow(minute) === wantPreferredWindow
+				) {
+					yield minute;
+				}
+			}
+		} else {
+			for (let minute = 0; minute < totalMinutes; minute++) {
+				if (
+					inPreferredHalf(minute) === wantPreferredHalf &&
+					inPreferredWindow(minute) === wantPreferredWindow
+				) {
+					yield minute;
+				}
+			}
+		}
+	}
+}
+
 function compareFixedJobs(left: ScheduleJob, right: ScheduleJob): number {
 	const priority =
 		QUICK_SIM_USAGE_MODE_PRIORITY[left.mode] -
@@ -780,6 +836,21 @@ function placeFixedJobs(
 					job.pokemonId,
 					job.minutes * dayCount,
 					descendingMinutes(0, grid.totalMinutes),
+				);
+				break;
+			case "firstHalfSleep":
+			case "firstHalfDaytime":
+			case "secondHalfSleep":
+			case "secondHalfDaytime":
+				grid.sweep(
+					job.pokemonId,
+					job.minutes * dayCount,
+					combinedHalfWindowMinutes(
+						dayCount,
+						sleepMinutes,
+						job.mode.startsWith("secondHalf"),
+						job.mode.endsWith("Sleep"),
+					),
 				);
 				break;
 			default:

@@ -196,6 +196,22 @@ const USAGE_MODE_LABELS: Readonly<
 		key: "TeamTimeline.quick usage mode daytime",
 		defaultValue: "日中",
 	},
+	firstHalfSleep: {
+		key: "TeamTimeline.quick usage mode first half sleep",
+		defaultValue: "前半・睡眠",
+	},
+	firstHalfDaytime: {
+		key: "TeamTimeline.quick usage mode first half daytime",
+		defaultValue: "前半・日中",
+	},
+	secondHalfSleep: {
+		key: "TeamTimeline.quick usage mode second half sleep",
+		defaultValue: "後半・睡眠",
+	},
+	secondHalfDaytime: {
+		key: "TeamTimeline.quick usage mode second half daytime",
+		defaultValue: "後半・日中",
+	},
 	remainder: {
 		key: "TeamTimeline.quick usage mode remainder",
 		defaultValue: "残り",
@@ -590,7 +606,7 @@ const QuickSimMemberList = React.memo(
 							),
 							t(
 								"TeamTimeline.quick usage mode note",
-								"起用方法（1〜99%のとき）: 均等=毎日同じ時間を空き枠に配置 / 前半=期間の先頭から連続 / 後半=期間の末尾まで連続 / 睡眠=就寝中を優先 / 日中=起床後を優先 / 残り=他のメンバーを全員配置した後の空きに入れる。前半・後半・睡眠・日中の順に先に配置し、均等はその後の空きに、残りは最後に入れます。",
+								"起用方法（1〜99%のとき）: 均等=毎日同じ時間を空き枠に配置 / 前半=期間の先頭から連続 / 後半=期間の末尾まで連続 / 睡眠=就寝中を優先 / 日中=起床後を優先 / 前半・睡眠など=期間の前半・後半と睡眠・日中の組み合わせを優先 / 残り=他のメンバーを全員配置した後の空きに入れる。前半・後半・前半睡眠・前半日中・後半睡眠・後半日中・睡眠・日中の順に先に配置し、均等はその後の空きに、残りは最後に入れます。前半・後半と睡眠・日中の組み合わせは、希望の半分の希望の時間帯を最優先し、足りなければもう一方の半分の同じ時間帯へ回ります。",
 							),
 						].join("\n")}
 						ariaLabel={t(

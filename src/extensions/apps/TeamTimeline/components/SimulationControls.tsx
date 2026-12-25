@@ -48,6 +48,8 @@ interface SimulationControlsProps {
 	simulationDays: number;
 	/** 集計期間の開始曜日 */
 	startDayOfWeek: Weekday;
+	/** 開始時点の累積カビゴンエナジー（EP）。週途中から残り日数を計算するときに入力する */
+	initialSnorlaxEP?: number;
 	multiTrialCount: number;
 	simulationLoading: boolean;
 	simulationProgress: number;
@@ -61,6 +63,7 @@ interface SimulationControlsProps {
 	onSeedChange: (seed: number) => void;
 	onSimulationDaysChange: (days: number) => void;
 	onStartDayOfWeekChange: (weekday: Weekday) => void;
+	onInitialSnorlaxEPChange?: (ep: number) => void;
 	onTrialCountChange: (count: number) => void;
 	onRunSimulation: () => void;
 }
@@ -107,6 +110,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 	seed,
 	simulationDays,
 	startDayOfWeek,
+	initialSnorlaxEP = 0,
 	multiTrialCount,
 	simulationLoading,
 	simulationProgress,
@@ -118,6 +122,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 	onSeedChange,
 	onSimulationDaysChange,
 	onStartDayOfWeekChange,
+	onInitialSnorlaxEPChange,
 	onTrialCountChange,
 	onRunSimulation,
 }) => {
@@ -243,6 +248,14 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 		if (isWeekday(weekday)) {
 			onStartDayOfWeekChange(weekday);
 		}
+	};
+
+	const handleInitialSnorlaxEPChange = (
+		event: React.ChangeEvent<HTMLInputElement>,
+	) => {
+		// カンマ区切りで貼り付けても受け付ける。空欄は 0 とする。
+		const digits = event.target.value.replace(/[^0-9]/g, "");
+		onInitialSnorlaxEPChange?.(digits === "" ? 0 : Number.parseInt(digits, 10));
 	};
 
 	return (
@@ -442,6 +455,49 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 						))}
 					</Select>
 				</Box>
+
+				{onInitialSnorlaxEPChange && (
+					<Box
+						sx={{
+							display: "flex",
+							flexDirection: "column",
+							gap: "2px",
+							width: "104px",
+						}}
+					>
+						<Typography sx={CONTROL_LABEL_STYLE}>
+							{t("TeamTimeline.initial snorlax ep", "開始時EP")}
+						</Typography>
+						<TextField
+							type="text"
+							value={initialSnorlaxEP}
+							onChange={handleInitialSnorlaxEPChange}
+							size="small"
+							data-testid="initial-snorlax-ep-input"
+							title={t(
+								"TeamTimeline.initial snorlax ep note",
+								"週の途中から残りの日数を計算するとき、現在のカビゴンエナジーを入力してください。ねむけパワーとランクアップ報酬の起点になります。週初めから計算する場合は0のままにしてください。",
+							)}
+							sx={{
+								width: "104px",
+								"& .MuiInputBase-root": {
+									borderRadius: COMPACT_CONTROL_RADIUS,
+									height: "20px",
+								},
+								"& input": {
+									...CONTROL_VALUE_STYLE,
+									color: "#303030",
+									px: "6px",
+									py: "2px",
+								},
+							}}
+							inputProps={{
+								inputMode: "numeric",
+								"aria-label": t("TeamTimeline.initial snorlax ep", "開始時EP"),
+							}}
+						/>
+					</Box>
+				)}
 
 				<Box
 					sx={{

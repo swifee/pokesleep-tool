@@ -15,6 +15,8 @@ interface SimulationContextHashInput {
 	timeSlots: TimeSlot[];
 	/** リサーチ報酬設定（指定時のみハッシュへ含める） */
 	researchRewardSettings?: ResearchRewardSettings;
+	/** 開始時EP（0 のときは従来ハッシュを保つため含めない） */
+	initialSnorlaxEP?: number;
 }
 
 type StableValue =
@@ -78,6 +80,9 @@ export function buildSimulationContextHash(
 			timeSlots: input.timeSlots,
 			...(input.researchRewardSettings !== undefined
 				? { researchRewardSettings: input.researchRewardSettings }
+				: {}),
+			...(input.initialSnorlaxEP !== undefined && input.initialSnorlaxEP > 0
+				? { initialSnorlaxEP: input.initialSnorlaxEP }
 				: {}),
 		}),
 	);

@@ -924,6 +924,7 @@ export default function QuickSimTab({
 							noCollectCells={resultTimeline.noCollectCells}
 							box={runtimeBox}
 							bonusSettings={bonusSettings}
+							initialSnorlaxEP={simulationConfig.initialSnorlaxEP}
 							showSummaryRows={false}
 							displayMode={timelineDisplayMode}
 							readOnly

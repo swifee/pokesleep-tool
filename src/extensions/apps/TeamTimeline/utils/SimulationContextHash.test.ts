@@ -80,6 +80,21 @@ describe("buildSimulationContextHash", () => {
 		expect(hash1).not.toBe(hash2);
 	});
 
+	it("changes when initialSnorlaxEP is set, but keeps the legacy hash at 0", () => {
+		const legacy = buildSimulationContextHash(createBaseContext());
+		const zero = buildSimulationContextHash({
+			...createBaseContext(),
+			initialSnorlaxEP: 0,
+		});
+		const midWeek = buildSimulationContextHash({
+			...createBaseContext(),
+			initialSnorlaxEP: 5_430_000,
+		});
+
+		expect(zero).toBe(legacy);
+		expect(midWeek).not.toBe(legacy);
+	});
+
 	it("keeps the same hash even if object key order differs", () => {
 		const cookingSettingsA = {
 			...createDefaultCookingSettings(),
