@@ -94,12 +94,16 @@ function requireUser(db, userId) {
 	return row;
 }
 
-function parseUserFromQuery(db, query) {
-	return requireUser(db, parseUserId(query.get("user") ?? undefined)).id;
+function parseUserFromQuery(db, query, agentAuth = null) {
+	const userId = parseUserId(query.get("user") ?? undefined);
+	assertAgentUserAllowed(agentAuth, userId);
+	return requireUser(db, userId).id;
 }
 
-function parseUserFromBody(db, body) {
-	return requireUser(db, parseUserId(body.user)).id;
+function parseUserFromBody(db, body, agentAuth = null) {
+	const userId = parseUserId(body.user);
+	assertAgentUserAllowed(agentAuth, userId);
+	return requireUser(db, userId).id;
 }
 
 function validateStringArray(value, field) {
@@ -146,8 +150,10 @@ function validateKvEntries(value) {
 		}
 		// Conditional write: { value, baseVersion, clientUpdatedAt }.
 		// The write is applied only when the server version still equals
-		// baseVersion (or the client edit is newer than the server value),
-		// so a stale device cannot overwrite newer settings.
+		// baseVersion. clientUpdatedAt is accepted for compatibility with
+		// older clients but never overrides a version mismatch: a page
+		// left open can produce a fresh edit timestamp for stale content,
+		// so the server value always wins on mismatch.
 		if (
 			typeof v !== "object" ||
 			Array.isArray(v) ||
@@ -350,11 +356,7 @@ function putKvEntries(db, actor, userId, entries) {
 			const value = conditional ? conditional.value : entry;
 			if (conditional) {
 				const current = getKvKey(db, userId, key);
-				const clientNewer =
-					typeof conditional.clientUpdatedAt === "string" &&
-					current.updatedAt !== null &&
-					conditional.clientUpdatedAt > current.updatedAt;
-				if (current.version !== conditional.baseVersion && !clientNewer) {
+				if (current.version !== conditional.baseVersion) {
 					// The server value moved on since this device loaded it:
 					// keep the newer server value and report the conflict
 					// instead of silently overwriting it with a stale edit.
@@ -409,19 +411,91 @@ function putKvKey(db, actor, userId, key, value) {
 
 // ---- agent auth ---------------------------------------------------------------
 
+/**
+ * 環境変数からユーザー別のエージェントトークン（AGENT_TOKEN_USER_<id>）を抽出する。
+ */
+export function readAgentUserTokens(env = process.env) {
+	const tokens = {};
+	for (const [key, value] of Object.entries(env)) {
+		const match = /^AGENT_TOKEN_USER_([1-9][0-9]*)$/.exec(key);
+		if (!match || typeof value !== "string" || value === "") {
+			continue;
+		}
+		tokens[Number(match[1])] = value;
+	}
+	return tokens;
+}
+
+/**
+ * 共通トークンとユーザー別トークンを検証・正規化し、認証テーブルを生成する。
+ */
+function normalizeAgentTokens(agentToken, agentUserTokens) {
+	const entries = [];
+	const seen = new Set();
+
+	const register = (token, userId) => {
+		if (typeof token !== "string" || token === "") {
+			return;
+		}
+		if (seen.has(token)) {
+			throw new Error("duplicate agent token is not allowed");
+		}
+		seen.add(token);
+		entries.push({ token, userId });
+	};
+
+	register(agentToken, null);
+	if (agentUserTokens && typeof agentUserTokens === "object") {
+		for (const [rawUserId, token] of Object.entries(agentUserTokens)) {
+			if (typeof token !== "string" || token === "") {
+				continue;
+			}
+			if (!/^[1-9][0-9]*$/.test(rawUserId)) {
+				throw new Error(`invalid agent user token key: ${rawUserId}`);
+			}
+			register(token, Number(rawUserId));
+		}
+	}
+
+	return entries;
+}
+
 function tokenEquals(candidate, expected) {
 	const a = Buffer.from(candidate);
 	const b = Buffer.from(expected);
 	return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function requireAgentAuth(req, agentToken) {
-	if (!agentToken) {
+/**
+ * エージェント API の Bearer トークンを検証し、許可されたスコープを返す。
+ */
+function requireAgentAuth(req, agentTokens) {
+	if (agentTokens.length === 0) {
 		throw new HttpError(503, "agent API is not configured");
 	}
 	const match = /^Bearer (.+)$/.exec(req.headers.authorization ?? "");
-	if (!match || !tokenEquals(match[1], agentToken)) {
+	if (!match) {
 		throw new HttpError(401, "unauthorized");
+	}
+	const candidate = match[1];
+	let matched = null;
+	for (const entry of agentTokens) {
+		if (tokenEquals(candidate, entry.token)) {
+			matched = entry;
+		}
+	}
+	if (!matched) {
+		throw new HttpError(401, "unauthorized");
+	}
+	return { userId: matched.userId };
+}
+
+/**
+ * ユーザー限定トークンが別ユーザーへアクセスしようとした場合に 403 を送出する。
+ */
+function assertAgentUserAllowed(agentAuth, userId) {
+	if (agentAuth && agentAuth.userId !== null && agentAuth.userId !== userId) {
+		throw new HttpError(403, "forbidden");
 	}
 }
 
@@ -430,9 +504,9 @@ function requireAgentAuth(req, agentToken) {
 function defineRoutes(db) {
 	const boxCreate =
 		(actor) =>
-		async ({ req }) => {
+		async ({ req, agentAuth }) => {
 			const body = await readJsonBody(req);
-			const userId = parseUserFromBody(db, body);
+			const userId = parseUserFromBody(db, body, agentAuth);
 			const data = validateStringArray(body.data, "data");
 			return {
 				status: 200,
@@ -441,18 +515,18 @@ function defineRoutes(db) {
 		};
 	const boxUpdate =
 		(actor) =>
-		async ({ req }) => {
+		async ({ req, agentAuth }) => {
 			const body = await readJsonBody(req);
-			const userId = parseUserFromBody(db, body);
+			const userId = parseUserFromBody(db, body, agentAuth);
 			const entries = validateBoxEntries(body.entries);
 			updateBoxItems(db, actor, userId, entries);
 			return { status: 200, body: { ok: true } };
 		};
 	const boxDelete =
 		(actor) =>
-		async ({ req }) => {
+		async ({ req, agentAuth }) => {
 			const body = await readJsonBody(req);
-			const userId = parseUserFromBody(db, body);
+			const userId = parseUserFromBody(db, body, agentAuth);
 			const ids = validateStringArray(body.ids, "ids");
 			const deleted = deleteBoxItems(db, actor, userId, ids);
 			return { status: 200, body: { ok: true, deleted } };
@@ -557,8 +631,8 @@ function defineRoutes(db) {
 		{
 			method: "GET",
 			segments: ["api", "agent", "box", "items"],
-			handler: ({ query }) => {
-				const userId = parseUserFromQuery(db, query);
+			handler: ({ query, agentAuth }) => {
+				const userId = parseUserFromQuery(db, query, agentAuth);
 				return {
 					status: 200,
 					body: getBox(db, userId, { withUpdatedAt: true }),
@@ -583,8 +657,8 @@ function defineRoutes(db) {
 		{
 			method: "GET",
 			segments: ["api", "agent", "kv", ":key"],
-			handler: ({ params, query }) => {
-				const userId = parseUserFromQuery(db, query);
+			handler: ({ params, query, agentAuth }) => {
+				const userId = parseUserFromQuery(db, query, agentAuth);
 				const key = validateKvKey(params.key);
 				return { status: 200, body: getKvKey(db, userId, key) };
 			},
@@ -592,9 +666,9 @@ function defineRoutes(db) {
 		{
 			method: "PUT",
 			segments: ["api", "agent", "kv", ":key"],
-			handler: async ({ req, params }) => {
+			handler: async ({ req, params, agentAuth }) => {
 				const body = await readJsonBody(req);
-				const userId = parseUserFromBody(db, body);
+				const userId = parseUserFromBody(db, body, agentAuth);
 				const key = validateKvKey(params.key);
 				if (
 					!("value" in body) ||
@@ -623,7 +697,7 @@ function defineRoutes(db) {
 		{
 			method: "GET",
 			segments: ["api", "agent", "log"],
-			handler: ({ query }) => {
+			handler: ({ query, agentAuth }) => {
 				const rawLimit = query.get("limit");
 				let limit = DEFAULT_LOG_LIMIT;
 				if (rawLimit !== null) {
@@ -632,28 +706,40 @@ function defineRoutes(db) {
 					}
 					limit = Math.min(Math.max(Number(rawLimit), 1), MAX_LOG_LIMIT);
 				}
-				const log = db
-					.prepare(
-						`SELECT id, created_at, actor, action, user_id, detail
-						 FROM agent_log ORDER BY id DESC LIMIT ?`,
-					)
-					.all(limit)
-					.map((row) => {
-						let detail;
-						try {
-							detail = JSON.parse(row.detail);
-						} catch {
-							detail = row.detail;
-						}
-						return {
-							id: Number(row.id),
-							createdAt: row.created_at,
-							actor: row.actor,
-							action: row.action,
-							userId: row.user_id === null ? null : Number(row.user_id),
-							detail,
-						};
-					});
+				let filterUserId = agentAuth?.userId ?? null;
+				if (query.has("user")) {
+					filterUserId = parseUserFromQuery(db, query, agentAuth);
+				}
+				const rows =
+					filterUserId === null
+						? db
+								.prepare(
+									`SELECT id, created_at, actor, action, user_id, detail
+									 FROM agent_log ORDER BY id DESC LIMIT ?`,
+								)
+								.all(limit)
+						: db
+								.prepare(
+									`SELECT id, created_at, actor, action, user_id, detail
+									 FROM agent_log WHERE user_id = ? ORDER BY id DESC LIMIT ?`,
+								)
+								.all(filterUserId, limit);
+				const log = rows.map((row) => {
+					let detail;
+					try {
+						detail = JSON.parse(row.detail);
+					} catch {
+						detail = row.detail;
+					}
+					return {
+						id: Number(row.id),
+						createdAt: row.created_at,
+						actor: row.actor,
+						action: row.action,
+						userId: row.user_id === null ? null : Number(row.user_id),
+						detail,
+					};
+				});
 				return { status: 200, body: { log } };
 			},
 		},
@@ -675,7 +761,7 @@ function matchSegments(pattern, segments) {
 	return params;
 }
 
-async function handleRequest(routes, agentToken, req, res) {
+async function handleRequest(routes, agentTokens, req, res) {
 	try {
 		if (req.method === "OPTIONS") {
 			res.writeHead(204, { ...CORS_HEADERS, "Content-Length": "0" });
@@ -692,8 +778,9 @@ async function handleRequest(routes, agentToken, req, res) {
 		} catch {
 			throw badRequest("invalid path encoding");
 		}
+		let agentAuth = null;
 		if (segments[0] === "api" && segments[1] === "agent") {
-			requireAgentAuth(req, agentToken);
+			agentAuth = requireAgentAuth(req, agentTokens);
 		}
 		const pathMatches = [];
 		for (const route of routes) {
@@ -717,6 +804,7 @@ async function handleRequest(routes, agentToken, req, res) {
 			req,
 			params: matched.params,
 			query: url.searchParams,
+			agentAuth,
 		});
 		sendJson(res, result.status, result.body);
 	} catch (error) {
@@ -730,15 +818,20 @@ async function handleRequest(routes, agentToken, req, res) {
 }
 
 /**
- * Create the HTTP server (not yet listening).
- * options: { dbPath = ":memory:", agentToken = "" }
- * An empty agentToken disables the agent API (503).
+ * HTTP サーバーを生成する（listen は呼び出し側で行う）。
+ * agentToken は全ユーザー共通、agentUserTokens はユーザー ID ごとの限定トークンを指定する。
+ * いずれも未設定の場合、エージェント API は 503 を返す。
  */
-export function createApp({ dbPath = ":memory:", agentToken = "" } = {}) {
+export function createApp({
+	dbPath = ":memory:",
+	agentToken = "",
+	agentUserTokens = {},
+} = {}) {
+	const agentTokens = normalizeAgentTokens(agentToken, agentUserTokens);
 	const db = openDatabase(dbPath);
 	const routes = defineRoutes(db);
 	const server = createHttpServer((req, res) => {
-		handleRequest(routes, agentToken, req, res);
+		handleRequest(routes, agentTokens, req, res);
 	});
 	const close = () =>
 		new Promise((resolve) => {

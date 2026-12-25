@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { createApp } from "../src/app.js";
+import { createApp, readAgentUserTokens } from "../src/app.js";
 
 const AGENT_TOKEN = "test-agent-token";
 const agentHeaders = { Authorization: `Bearer ${AGENT_TOKEN}` };
@@ -239,7 +239,9 @@ test("conditional kv write rejects stale baseVersion", async () => {
 	assert.equal(fresh.json.ok, true);
 	assert.equal(fresh.json.applied.guard.version, 2);
 
-	// A newer client edit wins even with a stale baseVersion.
+	// A newer client edit timestamp does not win with a stale
+	// baseVersion: a page left open can stamp stale content as a fresh
+	// edit, so the server value always wins on version mismatch.
 	const newer = await request(base, "PUT", "/api/kv", {
 		body: {
 			user: 1,
@@ -252,22 +254,39 @@ test("conditional kv write rejects stale baseVersion", async () => {
 			},
 		},
 	});
-	assert.equal(newer.json.ok, true);
+	assert.equal(newer.json.ok, false);
+	assert.equal(newer.json.conflicts.length, 1);
+	assert.equal(newer.json.conflicts[0].value, "server-v2");
 	const afterNewer = await request(base, "GET", "/api/kv?user=1");
-	assert.equal(afterNewer.json.entries.guard, "newer-local");
+	assert.equal(afterNewer.json.entries.guard, "server-v2");
 
-	// Agent API: baseVersion mismatch is a 409.
+	// Agent API: baseVersion mismatch is a 409, even with a newer
+	// client edit timestamp.
 	const agentConflict = await request(
 		base,
 		"PUT",
 		"/api/agent/kv/guard?user=1",
 		{
 			headers: agentHeaders,
-			body: { user: 1, value: "agent-stale", baseVersion: 1 },
+			body: {
+				user: 1,
+				value: "agent-stale",
+				baseVersion: 1,
+				clientUpdatedAt: "2999-01-01T00:00:00.000Z",
+			},
 		},
 	);
 	assert.equal(agentConflict.status, 409);
-	assert.equal(agentConflict.json.current.value, "newer-local");
+	assert.equal(agentConflict.json.current.value, "server-v2");
+
+	// Agent API: matching baseVersion applies.
+	const agentFresh = await request(base, "PUT", "/api/agent/kv/guard?user=1", {
+		headers: agentHeaders,
+		body: { user: 1, value: "agent-v3", baseVersion: 2 },
+	});
+	assert.equal(agentFresh.status, 200);
+	assert.equal(agentFresh.json.value, "agent-v3");
+	assert.equal(agentFresh.json.version, 3);
 });
 
 test("validation errors", async () => {
@@ -485,4 +504,249 @@ test("data persists in a file database across restarts", async () => {
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("per-user agent tokens isolate box, kv, and log access by user", async () => {
+	const user1Headers = { Authorization: "Bearer token-user-1" };
+	const user2Headers = { Authorization: "Bearer token-user-2" };
+	const scopedApp = createApp({
+		dbPath: ":memory:",
+		agentUserTokens: { 1: "token-user-1", 2: "token-user-2" },
+	});
+	const scopedBase = await listen(scopedApp);
+	try {
+		// 各ユーザー専用トークンは自分のユーザーに対して読み書きできる
+		const create1 = await request(scopedBase, "POST", "/api/agent/box/items", {
+			headers: user1Headers,
+			body: { user: 1, data: ["u1-poke"] },
+		});
+		assert.equal(create1.status, 200);
+		const [u1ItemId] = create1.json.ids;
+
+		const create2 = await request(scopedBase, "POST", "/api/agent/box/items", {
+			headers: user2Headers,
+			body: { user: 2, data: ["u2-poke"] },
+		});
+		assert.equal(create2.status, 200);
+		const [u2ItemId] = create2.json.ids;
+
+		const kv2Put = await request(scopedBase, "PUT", "/api/agent/kv/team", {
+			headers: user2Headers,
+			body: { user: 2, value: "u2-team" },
+		});
+		assert.equal(kv2Put.status, 200);
+		const kv2Get = await request(
+			scopedBase,
+			"GET",
+			"/api/agent/kv/team?user=2",
+			{ headers: user2Headers },
+		);
+		assert.equal(kv2Get.status, 200);
+		assert.equal(kv2Get.json.value, "u2-team");
+
+		// user=2 トークンから user=1 / 存在しない user=99 への操作はすべて 403
+		assert.equal(
+			(
+				await request(scopedBase, "GET", "/api/agent/box/items?user=1", {
+					headers: user2Headers,
+				})
+			).status,
+			403,
+		);
+		assert.equal(
+			(
+				await request(scopedBase, "GET", "/api/agent/box/items?user=99", {
+					headers: user2Headers,
+				})
+			).status,
+			403,
+		);
+		assert.equal(
+			(
+				await request(scopedBase, "POST", "/api/agent/box/items", {
+					headers: user2Headers,
+					body: { user: 1, data: ["denied"] },
+				})
+			).status,
+			403,
+		);
+		assert.equal(
+			(
+				await request(scopedBase, "PUT", "/api/agent/box/items", {
+					headers: user2Headers,
+					body: { user: 1, entries: [{ id: u1ItemId, data: "denied" }] },
+				})
+			).status,
+			403,
+		);
+		assert.equal(
+			(
+				await request(scopedBase, "DELETE", "/api/agent/box/items", {
+					headers: user2Headers,
+					body: { user: 1, ids: [u1ItemId] },
+				})
+			).status,
+			403,
+		);
+		assert.equal(
+			(
+				await request(scopedBase, "GET", "/api/agent/kv/team?user=1", {
+					headers: user2Headers,
+				})
+			).status,
+			403,
+		);
+		assert.equal(
+			(
+				await request(scopedBase, "PUT", "/api/agent/kv/team", {
+					headers: user2Headers,
+					body: { user: 1, value: "denied" },
+				})
+			).status,
+			403,
+		);
+
+		// user=1 トークンから user=2 への操作も 403
+		assert.equal(
+			(
+				await request(scopedBase, "DELETE", "/api/agent/box/items", {
+					headers: user1Headers,
+					body: { user: 2, ids: [u2ItemId] },
+				})
+			).status,
+			403,
+		);
+
+		// ログはトークンに紐づくユーザー分のみ返る。他ユーザー指定は 403
+		const log2 = await request(scopedBase, "GET", "/api/agent/log?limit=50", {
+			headers: user2Headers,
+		});
+		assert.equal(log2.status, 200);
+		assert.ok(log2.json.log.length > 0);
+		assert.ok(log2.json.log.every((entry) => entry.userId === 2));
+
+		assert.equal(
+			(
+				await request(scopedBase, "GET", "/api/agent/log?user=1", {
+					headers: user2Headers,
+				})
+			).status,
+			403,
+		);
+
+		// 不正トークンは 401
+		assert.equal(
+			(
+				await request(scopedBase, "GET", "/api/agent/box/items?user=2", {
+					headers: { Authorization: "Bearer invalid-token" },
+				})
+			).status,
+			401,
+		);
+	} finally {
+		await scopedApp.close();
+	}
+});
+
+test("global AGENT_TOKEN coexists with scoped user tokens", async () => {
+	const adminHeaders = { Authorization: "Bearer admin-token" };
+	const user2Headers = { Authorization: "Bearer scoped-user-2" };
+	const mixedApp = createApp({
+		dbPath: ":memory:",
+		agentToken: "admin-token",
+		agentUserTokens: { 2: "scoped-user-2" },
+	});
+	const mixedBase = await listen(mixedApp);
+	try {
+		assert.equal(
+			(
+				await request(mixedBase, "POST", "/api/agent/box/items", {
+					headers: adminHeaders,
+					body: { user: 1, data: ["from-admin-1"] },
+				})
+			).status,
+			200,
+		);
+		assert.equal(
+			(
+				await request(mixedBase, "POST", "/api/agent/box/items", {
+					headers: adminHeaders,
+					body: { user: 2, data: ["from-admin-2"] },
+				})
+			).status,
+			200,
+		);
+
+		// 共通トークンは両ユーザーのログを参照でき、?user= による絞り込みもできる
+		const allLogs = await request(mixedBase, "GET", "/api/agent/log", {
+			headers: adminHeaders,
+		});
+		assert.equal(allLogs.status, 200);
+		const seenUsers = new Set(allLogs.json.log.map((e) => e.userId));
+		assert.ok(seenUsers.has(1));
+		assert.ok(seenUsers.has(2));
+
+		const onlyUser1Logs = await request(
+			mixedBase,
+			"GET",
+			"/api/agent/log?user=1",
+			{ headers: adminHeaders },
+		);
+		assert.equal(onlyUser1Logs.status, 200);
+		assert.ok(onlyUser1Logs.json.log.every((e) => e.userId === 1));
+
+		// user=2 専用トークンは user=2 のみ許可・user=1 は 403
+		assert.equal(
+			(
+				await request(mixedBase, "GET", "/api/agent/box/items?user=2", {
+					headers: user2Headers,
+				})
+			).status,
+			200,
+		);
+		assert.equal(
+			(
+				await request(mixedBase, "GET", "/api/agent/box/items?user=1", {
+					headers: user2Headers,
+				})
+			).status,
+			403,
+		);
+	} finally {
+		await mixedApp.close();
+	}
+});
+
+test("readAgentUserTokens parses env vars and duplicate tokens throw", () => {
+	assert.deepEqual(
+		readAgentUserTokens({
+			AGENT_TOKEN: "global",
+			AGENT_TOKEN_USER_1: "tok-1",
+			AGENT_TOKEN_USER_2: "tok-2",
+			AGENT_TOKEN_USER_3: "",
+			AGENT_TOKEN_USER_0: "ignored",
+			AGENT_TOKEN_USER_abc: "ignored",
+			OTHER_VAR: "ignored",
+		}),
+		{ 1: "tok-1", 2: "tok-2" },
+	);
+
+	assert.throws(
+		() =>
+			createApp({
+				dbPath: ":memory:",
+				agentToken: "same-token",
+				agentUserTokens: { 2: "same-token" },
+			}),
+		/duplicate agent token/,
+	);
+
+	assert.throws(
+		() =>
+			createApp({
+				dbPath: ":memory:",
+				agentUserTokens: { 1: "dup", 2: "dup" },
+			}),
+		/duplicate agent token/,
+	);
 });

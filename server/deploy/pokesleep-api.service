@@ -2,7 +2,7 @@
 #
 # Install:
 #   sudo cp pokesleep-api.service /etc/systemd/system/
-#   sudoedit /etc/pokesleep-api.env        # AGENT_TOKEN=<generated token>
+#   sudoedit /etc/pokesleep-api.env        # AGENT_TOKEN_USER_1=... / AGENT_TOKEN_USER_2=... (or AGENT_TOKEN=...)
 #   sudo chmod 600 /etc/pokesleep-api.env
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now pokesleep-api
@@ -26,7 +26,7 @@ ExecStart=/usr/bin/node index.js
 Environment=HOST=127.0.0.1
 Environment=PORT=3002
 Environment=DB_PATH=/var/lib/pokesleep-api/pokesleep.db
-# AGENT_TOKEN must be set in this file (never commit the real value).
+# AGENT_TOKEN_USER_<id> and/or AGENT_TOKEN must be set in this file (never commit real values).
 EnvironmentFile=/etc/pokesleep-api.env
 StateDirectory=pokesleep-api
 Restart=on-failure
