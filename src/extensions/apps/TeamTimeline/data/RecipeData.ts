@@ -2,12 +2,12 @@ import type { CookingCategory, RecipeDefinition } from "../types/CookingTypes";
 
 /**
  * 全レシピのマスターデータ。
- * カレー・シチュー(curry): 24品、サラダ(salad): 27品、デザート・ドリンク(dessert): 27品
- * 合計 78 レシピ。
+ * カレー・シチュー(curry): 26品、サラダ(salad): 27品、デザート・ドリンク(dessert): 28品
+ * 合計 81 レシピ。
  */
 export const RECIPES: readonly RecipeDefinition[] = [
 	// ========================================================================
-	// カレー・シチュー (curry) - 24 recipes
+	// カレー・シチュー (curry) - 26 recipes
 	// ========================================================================
 	{
 		name: "specialAppleCurry",
@@ -237,6 +237,27 @@ export const RECIPES: readonly RecipeDefinition[] = [
 			{ name: "sausage", count: 20 },
 		],
 		recipeBonus: 0.78,
+	},
+	{
+		name: "seedBombNaanAndCurry",
+		category: "curry",
+		ingredients: [
+			{ name: "corn", count: 12 },
+			{ name: "pumpkin", count: 12 },
+			{ name: "nuts", count: 15 },
+		],
+		recipeBonus: 0.25,
+	},
+	{
+		name: "greengrassCurryBun",
+		category: "curry",
+		ingredients: [
+			{ name: "soy", count: 8 },
+			{ name: "oil", count: 15 },
+			{ name: "herb", count: 20 },
+			{ name: "ginger", count: 20 },
+		],
+		recipeBonus: 0.48,
 	},
 
 	// ========================================================================
@@ -508,7 +529,7 @@ export const RECIPES: readonly RecipeDefinition[] = [
 	},
 
 	// ========================================================================
-	// デザート・ドリンク (dessert) - 27 recipes
+	// デザート・ドリンク (dessert) - 28 recipes
 	// ========================================================================
 	{
 		name: "mooMooHotMilk",
@@ -769,6 +790,17 @@ export const RECIPES: readonly RecipeDefinition[] = [
 			{ name: "honey", count: 9 },
 		],
 		recipeBonus: 0.205,
+	},
+	{
+		name: "slowpokeTailRollCake",
+		category: "dessert",
+		ingredients: [
+			{ name: "soy", count: 22 },
+			{ name: "egg", count: 33 },
+			{ name: "tail", count: 10 },
+			{ name: "nuts", count: 26 },
+		],
+		recipeBonus: 0.61,
 	},
 ] satisfies readonly RecipeDefinition[];
 
