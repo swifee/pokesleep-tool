@@ -511,6 +511,13 @@ export function buildDailyResearchInputsFromTimeline(input: {
 	dayNonCookingEP: readonly number[];
 	dayIngredientEP: readonly number[];
 	cookingResult?: CookingSimulationResult;
+	/**
+	 * その夜に就寝した編成（日ごと）。渡された日は、スロット結果からの
+	 * 推定よりこちらを優先する。一日の途中から計算する場合や最終日など、
+	 * 翌朝の起床スロット結果から就寝編成を推定できない日でも、
+	 * その夜の編成でボーナスを数えられる。
+	 */
+	sleepMembersByDay?: readonly (readonly PokemonBoxItem[] | null)[];
 }): DailyResearchInput[] {
 	const {
 		expandedSlots,
@@ -520,6 +527,7 @@ export function buildDailyResearchInputsFromTimeline(input: {
 		dayNonCookingEP,
 		dayIngredientEP,
 		cookingResult,
+		sleepMembersByDay: explicitSleepMembersByDay,
 	} = input;
 
 	const days = Math.max(1, simulationDays);
@@ -578,10 +586,13 @@ export function buildDailyResearchInputsFromTimeline(input: {
 			? calculateSleepScoreFromMinutes(sleepMinutesByDay[dayIndex])
 			: DEFAULT_SLEEP_SCORE;
 
+		const explicitMembers = explicitSleepMembersByDay?.[dayIndex];
 		const membersAtSleep =
-			sleepMembersByDay[dayIndex].length > 0
-				? sleepMembersByDay[dayIndex]
-				: fallbackMembersByDay[dayIndex];
+			explicitMembers && explicitMembers.length > 0
+				? explicitMembers
+				: sleepMembersByDay[dayIndex].length > 0
+					? sleepMembersByDay[dayIndex]
+					: fallbackMembersByDay[dayIndex];
 		const { dreamShardBonusCount, researchExpBonusCount } =
 			extractSleepResearchBonusCounts(membersAtSleep);
 

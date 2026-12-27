@@ -273,3 +273,66 @@ describe("buildExpandedTimeline 日曜の最後の食事の就寝直前への移
 		]);
 	});
 });
+
+describe("buildExpandedTimeline 開始時刻（一日の途中から）", () => {
+	const timeSlots: TimeSlot[] = [
+		{ id: "wake", time: "07:00", sleepState: "wake", hasMeal: true },
+		{ id: "lunch", time: "12:00", sleepState: "none", hasMeal: true },
+		{ id: "dinner", time: "18:00", sleepState: "none", hasMeal: true },
+		{ id: "sleep", time: "23:00", sleepState: "sleep", hasMeal: false },
+		{
+			id: "quick-swap-0212",
+			time: "02:12",
+			sleepState: "none",
+			hasMeal: false,
+		},
+	];
+
+	it("夜21時開始では初日は就寝スロットだけになり、2日目以降は通常通り", () => {
+		const expanded = buildExpandedTimeline(timeSlots, 3, MONDAY, 21 * 60);
+		const ids = expanded.expandedSlots.map((slot) => slot.slot.id);
+		expect(ids).toEqual([
+			"sleep-end__day0",
+			"quick-swap-0212__day1",
+			"wake__day1",
+			"lunch__day1",
+			"dinner__day1",
+			"sleep-end__day1",
+			"quick-swap-0212__day2",
+			"wake__day2",
+			"lunch__day2",
+			"dinner__day2",
+			"sleep-end__day2",
+		]);
+		// 前夜の就寝・深夜スロットと、開始前の食事は初日から外れる
+		expect(
+			expanded.skippedFirstDaySlots.map((slot) => slot.originalSlotId),
+		).toEqual(["sleep", "quick-swap-0212", "wake", "lunch", "dinner"]);
+		expect(expanded.slotsByDay.map((slots) => slots.length)).toEqual([1, 5, 5]);
+	});
+
+	it("朝6時開始では初日は起床から始まる", () => {
+		const expanded = buildExpandedTimeline(timeSlots, 2, MONDAY, 6 * 60);
+		const day0Ids = expanded.expandedSlots
+			.filter((slot) => slot.dayIndex === 0)
+			.map((slot) => slot.slot.id);
+		expect(day0Ids).toEqual([
+			"wake__day0",
+			"lunch__day0",
+			"dinner__day0",
+			"sleep-end__day0",
+		]);
+	});
+
+	it("就寝後の開始では初日の時間帯がなくなる", () => {
+		const expanded = buildExpandedTimeline(timeSlots, 2, MONDAY, 23 * 60 + 30);
+		expect(expanded.slotsByDay.map((slots) => slots.length)).toEqual([0, 5]);
+		expect(expanded.expandedSlots[0].slot.id).toBe("quick-swap-0212__day1");
+	});
+
+	it("開始時刻未設定では従来通りで、外れる時間帯はない", () => {
+		const expanded = buildExpandedTimeline(timeSlots, 2, MONDAY, null);
+		expect(expanded.skippedFirstDaySlots).toEqual([]);
+		expect(expanded.expandedSlots[0].slot.id).toBe("sleep__day0");
+	});
+});

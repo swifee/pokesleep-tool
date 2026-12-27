@@ -34,6 +34,7 @@ import {
 	migrateTimeSlot,
 	type NoCollectCellSetting,
 	normalizeInitialSnorlaxEP,
+	normalizeStartTimeMinutes,
 	type PokemonSwap,
 	resolveStartDayOfWeek,
 	type SimulationConfig,
@@ -585,6 +586,9 @@ export function teamTimelineReducer(
 			mergedConfig.initialSnorlaxEP = normalizeInitialSnorlaxEP(
 				mergedConfig.initialSnorlaxEP,
 			);
+			mergedConfig.startTimeMinutes = normalizeStartTimeMinutes(
+				mergedConfig.startTimeMinutes,
+			);
 			// 期間が1週間のときは開始曜日を月曜に固定する（最終日が日曜）
 			mergedConfig.startDayOfWeek = resolveStartDayOfWeek(
 				mergedConfig.simulationDays,
@@ -602,6 +606,9 @@ export function teamTimelineReducer(
 					...action.config,
 					initialSnorlaxEP: normalizeInitialSnorlaxEP(
 						action.config.initialSnorlaxEP,
+					),
+					startTimeMinutes: normalizeStartTimeMinutes(
+						action.config.startTimeMinutes,
 					),
 				},
 			};
@@ -1453,6 +1460,8 @@ export function loadConfigFromStorage(): SimulationConfig {
 			startDayOfWeek: resolveStartDayOfWeek(simulationDays, startDayOfWeek),
 			// 旧設定（項目なし）では 0 として従来動作を保つ
 			initialSnorlaxEP: normalizeInitialSnorlaxEP(parsed.initialSnorlaxEP),
+			// 旧設定（項目なし）では null として従来動作を保つ
+			startTimeMinutes: normalizeStartTimeMinutes(parsed.startTimeMinutes),
 		};
 		if (parsed.researchRewardSettings !== undefined) {
 			normalizedConfig.researchRewardSettings = normalizeResearchRewardSettings(

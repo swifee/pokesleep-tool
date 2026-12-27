@@ -1287,6 +1287,7 @@ describe("simulation config storage", () => {
 			pityProc: false,
 			startDayOfWeek: SUNDAY,
 			initialSnorlaxEP: 5_430_000,
+			startTimeMinutes: null,
 		});
 
 		expect(loadConfigFromStorage()).toEqual({
@@ -1296,6 +1297,7 @@ describe("simulation config storage", () => {
 			pityProc: false,
 			startDayOfWeek: SUNDAY,
 			initialSnorlaxEP: 5_430_000,
+			startTimeMinutes: null,
 		});
 	});
 
@@ -1312,6 +1314,7 @@ describe("simulation config storage", () => {
 			pityProc: DEFAULT_SIMULATION_CONFIG.pityProc,
 			startDayOfWeek: DEFAULT_SIMULATION_CONFIG.startDayOfWeek,
 			initialSnorlaxEP: 0,
+			startTimeMinutes: null,
 		});
 	});
 
@@ -1334,6 +1337,31 @@ describe("simulation config storage", () => {
 			DEFAULT_SIMULATION_CONFIG.startDayOfWeek,
 		);
 		expect(loaded.initialSnorlaxEP).toBe(0);
+		expect(loaded.startTimeMinutes).toBeNull();
+	});
+
+	it("saves and restores startTimeMinutes, ignoring invalid values", () => {
+		saveConfigToStorage({
+			seed: 777,
+			initialEnergy: 40,
+			simulationDays: 4,
+			pityProc: false,
+			startDayOfWeek: SUNDAY,
+			initialSnorlaxEP: 0,
+			startTimeMinutes: 21 * 60,
+		});
+		expect(loadConfigFromStorage().startTimeMinutes).toBe(21 * 60);
+
+		localStorage.setItem(
+			STORAGE_KEY_CONFIG,
+			JSON.stringify({
+				seed: 12,
+				initialEnergy: 60,
+				simulationDays: 2,
+				startTimeMinutes: 24 * 60,
+			}),
+		);
+		expect(loadConfigFromStorage().startTimeMinutes).toBeNull();
 	});
 
 	it("forces Monday when a stored 7-day config has another start day", () => {
