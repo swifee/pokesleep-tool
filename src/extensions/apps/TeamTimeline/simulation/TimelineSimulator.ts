@@ -34,6 +34,7 @@ import {
 	MEAL_LABELS,
 	type NoCollectCellSetting,
 	normalizeInitialSnorlaxEP,
+	normalizeStartTimeMinutes,
 	type PokemonSwap,
 	resolveStartDayOfWeek,
 	type SimulationConfig,
@@ -59,10 +60,16 @@ import {
 import { buildStrengthParameterFromTimelineBonusSettings } from "../utils/TimelineBonusSettingsBridge";
 import {
 	buildExpandedTimeline,
+	dayCyclePositionMinutes,
 	type ExpandedTimelineSlot,
 } from "../utils/TimelineDayExpansion";
 import { normalizeTimelinePokemon } from "../utils/TimelinePokemonUtils";
-import { calculateDuration, isSleepingSlot } from "../utils/TimeSlotUtils";
+import {
+	calculateDuration,
+	formatTime,
+	isSleepingSlot,
+	parseTime,
+} from "../utils/TimeSlotUtils";
 import { isSundayForDayIndex } from "../utils/WeekdayUtils";
 import {
 	addIngredientsToBag,
@@ -849,10 +856,12 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 		config.simulationDays,
 		config.startDayOfWeek,
 	);
+	const startTimeMinutes = normalizeStartTimeMinutes(config.startTimeMinutes);
 	const expandedTimeline = buildExpandedTimeline(
 		timeSlots,
 		config.simulationDays,
 		startDayOfWeek,
+		startTimeMinutes,
 	);
 	const expandedSlots = expandedTimeline.expandedSlots;
 
@@ -933,6 +942,145 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 	let berryZoneState: BerryZoneState = INITIAL_BERRY_ZONE_STATE;
 	const berryZoneEPByPokemonId = new Map<number, number>();
 
+	// その夜に就寝した編成（リサーチのボーナス判定用）。
+	// 就寝スロットの入れ替え適用後のチームを日ごとに記録する。
+	const sleepMembersByDay: (PokemonBoxItem[] | null)[] = Array.from(
+		{ length: simulationDays },
+		() => null,
+	);
+	const recordSleepMembers = (expandedSlot: ExpandedTimelineSlot): void => {
+		// 初日先頭の就寝スロット（前夜の就寝）は対象外。就寝で終わる日の
+		// 末尾の就寝スロットだけを「その夜の編成」として記録する。
+		if (
+			getDisplayLabel(expandedSlot.slot) === "sleep" &&
+			expandedSlot.slotIndexInDay > 0 &&
+			expandedSlot.dayIndex >= 0 &&
+			expandedSlot.dayIndex < simulationDays
+		) {
+			sleepMembersByDay[expandedSlot.dayIndex] = currentTeam.filter(
+				(pokemon): pokemon is PokemonBoxItem => pokemon !== null,
+			);
+		}
+	};
+
+	// 時間帯の入れ替えを適用する（その時間帯の計算後に移動する前提）
+	const applySwapsAtSlot = (
+		expandedSlot: ExpandedTimelineSlot,
+		seedIndex: number,
+	): void => {
+		const slot = expandedSlot.slot;
+		const slotSwaps =
+			swapsBySlot.get(
+				`${expandedSlot.dayIndex}:${expandedSlot.originalSlotId}`,
+			) || [];
+		for (const swap of slotSwaps) {
+			const oldPokemon = currentTeam[swap.teamSlotIndex];
+
+			// 古いポケモンの最終げんきを記録
+			if (oldPokemon) {
+				const oldState = pokemonStates.get(oldPokemon.id);
+				if (oldState) {
+					pokemonLastEnergy.set(oldPokemon.id, oldState.currentEnergy);
+				}
+			}
+
+			// Handle "none" swap: remove Pokemon from slot
+			if (swap.newPokemonId === SWAP_NONE_POKEMON_ID) {
+				currentTeam[swap.teamSlotIndex] = null;
+				continue;
+			}
+
+			// 新しいポケモンを取得
+			const newPokemon = box?.items.find(
+				(item: PokemonBoxItem) => item.id === swap.newPokemonId,
+			);
+			if (!newPokemon) continue; // ボックスにない場合はスキップ
+
+			const simulationPokemon = getSimulationPokemon(newPokemon);
+			currentTeam[swap.teamSlotIndex] = simulationPokemon;
+
+			// 新ポケモンの初期げんきを決定
+			let startEnergy: number;
+			if (pokemonLastEnergy.has(simulationPokemon.id)) {
+				// 2回目以降: 前回の最終げんきを引き継ぐ
+				const previousEnergy = pokemonLastEnergy.get(simulationPokemon.id);
+				if (previousEnergy === undefined) {
+					throw new Error("Missing persisted energy for swapped pokemon");
+				}
+				startEnergy = previousEnergy;
+			} else {
+				// 初回: swap.initialEnergy を使用
+				startEnergy = swap.initialEnergy;
+			}
+
+			// 新しいシード値で乱数を初期化。
+			// ポケモンごとの乱数列を使うときは、以前の登場時の続きから使う
+			const previousState = pokemonStates.get(simulationPokemon.id);
+			const swapRandom = perPokemonRandomStreams
+				? (previousState?.random ??
+					new SeededRandom(
+						createPokemonRandomSeed(config.seed, simulationPokemon.id),
+					))
+				: new SeededRandom(config.seed + swap.teamSlotIndex + seedIndex * 100);
+
+			const newState: PokemonState = {
+				pokemon: simulationPokemon,
+				slotIndex: swap.teamSlotIndex,
+				currentEnergy: startEnergy,
+				random: swapRandom,
+				sleepStartTime: null,
+				usedSleepScore: 0,
+				skillStock: 0,
+				inventoryCount: 0,
+				carriedBerryCount: 0,
+				carriedHugeMagoBerryCount: 0,
+				carriedHelpIngredients: new Map<IngredientName, number>(),
+				carriedSkillIngredients: new Map<IngredientName, number>(),
+				bankedTimeSeconds: 0,
+				// 入れ替えで投入されたポケモンの天井カウンタは0から
+				helpsSinceLastSkill: 0,
+				maxSkillStock: getMaxSkillStock(simulationPokemon.iv.pokemon.specialty),
+				maxInventory: simulationPokemon.iv.carryLimit,
+				stockpileCount: 0,
+				berryBurstDisguiseLocked: false,
+			};
+
+			// もし現在が就寝スロットなら、新しいポケモンも就寝状態にする
+			if (getDisplayLabel(slot) === "sleep") {
+				newState.sleepStartTime = slot.time;
+			}
+
+			pokemonStates.set(simulationPokemon.id, newState);
+		}
+		recordSleepMembers(expandedSlot);
+	};
+
+	// 開始時刻より前の時間帯は活動・料理を行わないが、その入れ替えは
+	// 開始時点の編成として反映する（自動シミュのスケジュールや、途中開始前に
+	// 組んだ詳細シミュの編成をそのまま使えるようにするため）。
+	// げんきは初期げんき・入れ替え時げんきを開始時点の値として使う。
+	if (startTimeMinutes !== null) {
+		expandedTimeline.skippedFirstDaySlots.forEach((skippedSlot, index) => {
+			applySwapsAtSlot(skippedSlot, -(index + 1));
+		});
+		// 開始時点で就寝中（起床前、または就寝後）なら、起床回復が
+		// 就寝時刻からの睡眠時間で計算されるよう睡眠開始を記録する。
+		const sleepSlot = timeSlots.find(
+			(slot) => getDisplayLabel(slot) === "sleep",
+		);
+		const wakeSlot = timeSlots.find((slot) => getDisplayLabel(slot) === "wake");
+		if (sleepSlot && wakeSlot) {
+			const startPosition = dayCyclePositionMinutes(startTimeMinutes);
+			const sleepPosition = dayCyclePositionMinutes(parseTime(sleepSlot.time));
+			const wakePosition = dayCyclePositionMinutes(parseTime(wakeSlot.time));
+			if (startPosition <= wakePosition || startPosition > sleepPosition) {
+				pokemonStates.forEach((state) => {
+					state.sleepStartTime = sleepSlot.time;
+				});
+			}
+		}
+	}
+
 	// 8. 時間帯ループ
 	let activeDayIndex = -1;
 	for (let i = 0; i < expandedSlots.length; i++) {
@@ -949,10 +1097,13 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 
 		// 8.1. この時間帯の入れ替えを適用
 
-		// 経過時間計算
+		// 経過時間計算。開始時刻が指定されているときは、最初の時間帯の
+		// 経過時間を開始時刻から数える（開始前の活動は含めない）。
 		const durationMinutes = prevSlot
 			? calculateDuration(prevSlot.time, slot.time)
-			: 0; // 最初のスロット（就寝開始）は duration=0
+			: startTimeMinutes !== null
+				? calculateDuration(formatTime(startTimeMinutes), slot.time)
+				: 0; // 最初のスロット（就寝開始）は duration=0
 
 		// フラグ判定
 		const daySlots = expandedTimeline.slotsByDay[expandedSlot.dayIndex];
@@ -1637,90 +1788,7 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 		});
 
 		// 8.1. この時間帯の入れ替えを適用 (計算後に移動)
-		const slotSwaps =
-			swapsBySlot.get(
-				`${expandedSlot.dayIndex}:${expandedSlot.originalSlotId}`,
-			) || [];
-		for (const swap of slotSwaps) {
-			const oldPokemon = currentTeam[swap.teamSlotIndex];
-
-			// 古いポケモンの最終げんきを記録
-			if (oldPokemon) {
-				const oldState = pokemonStates.get(oldPokemon.id);
-				if (oldState) {
-					pokemonLastEnergy.set(oldPokemon.id, oldState.currentEnergy);
-				}
-			}
-
-			// Handle "none" swap: remove Pokemon from slot
-			if (swap.newPokemonId === SWAP_NONE_POKEMON_ID) {
-				currentTeam[swap.teamSlotIndex] = null;
-				continue;
-			}
-
-			// 新しいポケモンを取得
-			const newPokemon = box?.items.find(
-				(item: PokemonBoxItem) => item.id === swap.newPokemonId,
-			);
-			if (!newPokemon) continue; // ボックスにない場合はスキップ
-
-			const simulationPokemon = getSimulationPokemon(newPokemon);
-			currentTeam[swap.teamSlotIndex] = simulationPokemon;
-
-			// 新ポケモンの初期げんきを決定
-			let startEnergy: number;
-			if (pokemonLastEnergy.has(simulationPokemon.id)) {
-				// 2回目以降: 前回の最終げんきを引き継ぐ
-				const previousEnergy = pokemonLastEnergy.get(simulationPokemon.id);
-				if (previousEnergy === undefined) {
-					throw new Error("Missing persisted energy for swapped pokemon");
-				}
-				startEnergy = previousEnergy;
-			} else {
-				// 初回: swap.initialEnergy を使用
-				startEnergy = swap.initialEnergy;
-			}
-
-			// 新しいシード値で乱数を初期化。
-			// ポケモンごとの乱数列を使うときは、以前の登場時の続きから使う
-			const previousState = pokemonStates.get(simulationPokemon.id);
-			const swapRandom = perPokemonRandomStreams
-				? (previousState?.random ??
-					new SeededRandom(
-						createPokemonRandomSeed(config.seed, simulationPokemon.id),
-					))
-				: new SeededRandom(config.seed + swap.teamSlotIndex + i * 100);
-
-			const newState: PokemonState = {
-				pokemon: simulationPokemon,
-				slotIndex: swap.teamSlotIndex,
-				currentEnergy: startEnergy,
-				random: swapRandom,
-				sleepStartTime: null,
-				usedSleepScore: 0,
-				// 新規追加
-				skillStock: 0,
-				inventoryCount: 0,
-				carriedBerryCount: 0,
-				carriedHugeMagoBerryCount: 0,
-				carriedHelpIngredients: new Map<IngredientName, number>(),
-				carriedSkillIngredients: new Map<IngredientName, number>(),
-				bankedTimeSeconds: 0,
-				// 入れ替えで投入されたポケモンの天井カウンタは0から
-				helpsSinceLastSkill: 0,
-				maxSkillStock: getMaxSkillStock(simulationPokemon.iv.pokemon.specialty),
-				maxInventory: simulationPokemon.iv.carryLimit,
-				stockpileCount: 0,
-				berryBurstDisguiseLocked: false,
-			};
-
-			// もし現在が就寝スロットなら、新しいポケモンも就寝状態にする
-			if (getDisplayLabel(slot) === "sleep") {
-				newState.sleepStartTime = slot.time;
-			}
-
-			pokemonStates.set(simulationPokemon.id, newState);
-		}
+		applySwapsAtSlot(expandedSlot, i);
 
 		slotResults.set(slot.id, slotResultsForThisSlot);
 	}
@@ -1800,6 +1868,7 @@ function runSimulationCore(input: SimulationInput): CoreSimulationOutput {
 		dayNonCookingEP,
 		dayIngredientEP,
 		cookingResult,
+		sleepMembersByDay,
 	});
 	const eventDreamShardBonus = resolveEventDreamShardBonus(bonusSettings);
 	teamSummary.researchReward = calculateResearchRewardSummary({

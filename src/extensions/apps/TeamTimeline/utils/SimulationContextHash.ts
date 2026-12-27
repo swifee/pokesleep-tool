@@ -17,6 +17,8 @@ interface SimulationContextHashInput {
 	researchRewardSettings?: ResearchRewardSettings;
 	/** 開始時EP（0 のときは従来ハッシュを保つため含めない） */
 	initialSnorlaxEP?: number;
+	/** 初日の開始時刻（未設定のときは従来ハッシュを保つため含めない） */
+	startTimeMinutes?: number | null;
 }
 
 type StableValue =
@@ -83,6 +85,10 @@ export function buildSimulationContextHash(
 				: {}),
 			...(input.initialSnorlaxEP !== undefined && input.initialSnorlaxEP > 0
 				? { initialSnorlaxEP: input.initialSnorlaxEP }
+				: {}),
+			...(input.startTimeMinutes !== undefined &&
+			input.startTimeMinutes !== null
+				? { startTimeMinutes: input.startTimeMinutes }
 				: {}),
 		}),
 	);

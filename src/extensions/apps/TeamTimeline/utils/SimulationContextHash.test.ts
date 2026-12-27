@@ -95,6 +95,21 @@ describe("buildSimulationContextHash", () => {
 		expect(midWeek).not.toBe(legacy);
 	});
 
+	it("changes when startTimeMinutes is set, but keeps the legacy hash when unset", () => {
+		const legacy = buildSimulationContextHash(createBaseContext());
+		const unset = buildSimulationContextHash({
+			...createBaseContext(),
+			startTimeMinutes: null,
+		});
+		const midDay = buildSimulationContextHash({
+			...createBaseContext(),
+			startTimeMinutes: 21 * 60,
+		});
+
+		expect(unset).toBe(legacy);
+		expect(midDay).not.toBe(legacy);
+	});
+
 	it("keeps the same hash even if object key order differs", () => {
 		const cookingSettingsA = {
 			...createDefaultCookingSettings(),
