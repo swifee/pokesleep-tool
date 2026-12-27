@@ -321,3 +321,224 @@ describe("TimelineSimulator researchReward integration", () => {
 		);
 	});
 });
+
+describe("TimelineSimulator start time (mid-day start)", () => {
+	const WEDNESDAY = 3 as const;
+	function createTeams() {
+		const normalTeam = [1, 2, 3, 4, 5].map((id) =>
+			createPokemon(id, "Raichu", 50),
+		);
+		const bonusMembers = [11, 12].map((id) =>
+			createPokemon(id, "Raichu", 50, {
+				lv10: new SubSkill("Dream Shard Bonus"),
+				lv25: new SubSkill("Research EXP Bonus"),
+			}),
+		);
+		return { normalTeam, bonusMembers };
+	}
+
+	it("夜21時開始では初日の活動・料理は開始後だけになり、最初のリサーチはその夜の就寝編成で数える", () => {
+		const { normalTeam, bonusMembers } = createTeams();
+		const box = new PokemonBox([...normalTeam, ...bonusMembers]);
+		const cookingSettings = {
+			...createDefaultCookingSettings(),
+			enabled: true,
+		};
+		const result = runSimulation({
+			team: normalTeam,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config: {
+				seed: 42,
+				initialEnergy: 50,
+				simulationDays: 3,
+				pityProc: true,
+				startDayOfWeek: WEDNESDAY,
+				initialSnorlaxEP: 5_430_000,
+				startTimeMinutes: 21 * 60,
+			},
+			bonusSettings: createDefaultTimelineBonusSettings(),
+			box,
+			cookingSettings,
+			swaps: [
+				// 初日の就寝でボーナス持ち2体へ入れ替える
+				{
+					dayIndex: 0,
+					slotId: "slot-5-end",
+					teamSlotIndex: 0,
+					newPokemonId: 11,
+					initialEnergy: 100,
+				},
+				{
+					dayIndex: 0,
+					slotId: "slot-5-end",
+					teamSlotIndex: 1,
+					newPokemonId: 12,
+					initialEnergy: 100,
+				},
+				// 最終日の就寝で通常編成へ戻す
+				{
+					dayIndex: 2,
+					slotId: "slot-5-end",
+					teamSlotIndex: 0,
+					newPokemonId: 1,
+					initialEnergy: 100,
+				},
+				{
+					dayIndex: 2,
+					slotId: "slot-5-end",
+					teamSlotIndex: 1,
+					newPokemonId: 2,
+					initialEnergy: 100,
+				},
+			],
+		});
+
+		// 初日は就寝スロット（21:00〜23:00の2時間）だけが計算される
+		const day0SlotIds = [...result.slotResults.keys()].filter((id) =>
+			id.endsWith("__day0"),
+		);
+		expect(day0SlotIds).toEqual(["slot-5-end__day0"]);
+		const day0Results = result.slotResults.get("slot-5-end__day0") ?? [];
+		expect(day0Results[0]?.durationMinutes).toBe(120);
+		// 初日の料理はない（開始前の朝食・昼食・夕食は作らない）
+		const cookingSlotIds = (result.cookingResult?.events ?? []).map(
+			(event) => event.mealSlotId,
+		);
+		expect(cookingSlotIds.some((id) => id.endsWith("__day0"))).toBe(false);
+		expect(cookingSlotIds.some((id) => id.endsWith("__day1"))).toBe(true);
+
+		const reward = result.teamSummary.researchReward;
+		expect(reward?.dailyRewards).toHaveLength(3);
+		// 最初のリサーチはその夜の就寝編成（ボーナス2体）で数える
+		expect(reward?.dailyRewards[0].dreamShardBonusCount).toBe(2);
+		expect(reward?.dailyRewards[0].researchExpBonusCount).toBe(2);
+		expect(reward?.dailyRewards[1].dreamShardBonusCount).toBe(2);
+		// 最終日もその夜の編成（通常編成）で数える
+		expect(reward?.dailyRewards[2].dreamShardBonusCount).toBe(0);
+		// 累積EPは開始時EPを起点に、初日は開始後の増加分だけが乗る
+		expect(reward?.dailyRewards[0].sleepSnorlaxEP).toBeGreaterThan(5_430_000);
+		expect(
+			(reward?.dailyRewards[0].sleepSnorlaxEP ?? 0) - 5_430_000,
+		).toBeLessThan(
+			(reward?.dailyRewards[1].sleepSnorlaxEP ?? 0) -
+				(reward?.dailyRewards[0].sleepSnorlaxEP ?? 0),
+		);
+	});
+
+	it("開始前の入れ替えは開始時点の編成として反映される", () => {
+		const { normalTeam, bonusMembers } = createTeams();
+		const box = new PokemonBox([...normalTeam, ...bonusMembers]);
+		const result = runSimulation({
+			team: normalTeam,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config: {
+				seed: 42,
+				initialEnergy: 50,
+				simulationDays: 2,
+				pityProc: true,
+				startDayOfWeek: WEDNESDAY,
+				startTimeMinutes: 21 * 60,
+			},
+			bonusSettings: createDefaultTimelineBonusSettings(),
+			box,
+			swaps: [
+				// 昼食時（開始前）に入れ替えた編成が21時時点の編成になる
+				{
+					dayIndex: 0,
+					slotId: "slot-2",
+					teamSlotIndex: 0,
+					newPokemonId: 11,
+					initialEnergy: 100,
+				},
+				{
+					dayIndex: 0,
+					slotId: "slot-2",
+					teamSlotIndex: 1,
+					newPokemonId: 12,
+					initialEnergy: 100,
+				},
+			],
+		});
+
+		const day0Results = result.slotResults.get("slot-5-end__day0") ?? [];
+		expect(day0Results.map((entry) => entry.pokemonId)).toContain(11);
+		expect(day0Results.map((entry) => entry.pokemonId)).toContain(12);
+		expect(
+			result.teamSummary.researchReward?.dailyRewards[0].dreamShardBonusCount,
+		).toBe(2);
+	});
+
+	it("就寝後（23:30）開始では初日の増加EPは0で、その夜のリサーチから数える", () => {
+		const { normalTeam, bonusMembers } = createTeams();
+		const box = new PokemonBox([...normalTeam, ...bonusMembers]);
+		const result = runSimulation({
+			team: normalTeam,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config: {
+				seed: 42,
+				initialEnergy: 50,
+				simulationDays: 2,
+				pityProc: true,
+				startDayOfWeek: WEDNESDAY,
+				initialSnorlaxEP: 5_430_000,
+				startTimeMinutes: 23 * 60 + 30,
+			},
+			bonusSettings: createDefaultTimelineBonusSettings(),
+			box,
+			swaps: [
+				{
+					dayIndex: 0,
+					slotId: "slot-5-end",
+					teamSlotIndex: 0,
+					newPokemonId: 11,
+					initialEnergy: 100,
+				},
+				{
+					dayIndex: 0,
+					slotId: "slot-5-end",
+					teamSlotIndex: 1,
+					newPokemonId: 12,
+					initialEnergy: 100,
+				},
+			],
+		});
+
+		const reward = result.teamSummary.researchReward;
+		expect(reward?.dailyRewards).toHaveLength(2);
+		expect(reward?.dailyRewards[0].sleepSnorlaxEP).toBe(5_430_000);
+		expect(reward?.dailyRewards[0].dreamShardBonusCount).toBe(2);
+		expect(reward?.dailyRewards[1].sleepSnorlaxEP).toBeGreaterThan(5_430_000);
+	});
+
+	it("開始時刻未設定では従来通りの結果になる", () => {
+		const { normalTeam } = createTeams();
+		const box = new PokemonBox(normalTeam);
+		const baseConfig = {
+			seed: 42,
+			initialEnergy: 50,
+			simulationDays: 3,
+			pityProc: true,
+			startDayOfWeek: WEDNESDAY,
+		};
+		const legacy = runSimulation({
+			team: normalTeam,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config: baseConfig,
+			bonusSettings: createDefaultTimelineBonusSettings(),
+			box,
+		});
+		const unset = runSimulation({
+			team: normalTeam,
+			timeSlots: DEFAULT_TIME_SLOTS,
+			config: { ...baseConfig, startTimeMinutes: null },
+			bonusSettings: createDefaultTimelineBonusSettings(),
+			box,
+		});
+		expect(unset.teamSummary.grandTotalEP).toBe(
+			legacy.teamSummary.grandTotalEP,
+		);
+		expect([...unset.slotResults.keys()]).toEqual([
+			...legacy.slotResults.keys(),
+		]);
+	});
+});

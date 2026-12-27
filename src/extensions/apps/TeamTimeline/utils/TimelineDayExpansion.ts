@@ -3,10 +3,12 @@ import {
 	getDisplayLabel,
 	getMealType,
 	isTimeSlotOnDay,
+	MINUTES_PER_DAY,
+	normalizeStartTimeMinutes,
 	type TimeSlot,
 	type Weekday,
 } from "../types/TimeSlotTypes";
-import { sortTimeSlots } from "./TimeSlotUtils";
+import { parseTime, sortTimeSlots } from "./TimeSlotUtils";
 import { isSundayForDayIndex } from "./WeekdayUtils";
 
 export interface ExpandedTimelineSlot {
@@ -35,6 +37,17 @@ export interface ExpandedTimeline {
 	expandedSlots: ExpandedTimelineSlot[];
 	dayBands: DayBandMarker[];
 	slotsByDay: TimeSlot[][];
+	/**
+	 * 開始時刻（`startTimeMinutes`）より前で初日から外れた時間帯。
+	 * 活動・料理は行わないが、その時間帯の入れ替えは開始時点の編成として
+	 * 反映するためにシミュレーターが使う。開始時刻未設定では空。
+	 */
+	skippedFirstDaySlots: ExpandedTimelineSlot[];
+}
+
+/** AM4:00を一日の始まりとしたときの、その時刻の位置（分） */
+export function dayCyclePositionMinutes(timeMinutes: number): number {
+	return (timeMinutes - 4 * 60 + MINUTES_PER_DAY) % MINUTES_PER_DAY;
 }
 
 function buildBaseDaySlots(timeSlots: TimeSlot[]): TimeSlot[] {
@@ -127,17 +140,30 @@ function resolveExpandedHasMeal(
  *
  * `dayIndexes` を持つ時間帯（自動シミュが特定の日だけに追加する入れ替え用の
  * 時間帯）は、その日にだけ展開する。`baseDaySlots` には毎日の並びとして含める。
+ *
+ * `startTimeMinutes` を渡すと、初日はその時刻以降の時間帯だけを展開する
+ * （一日の途中から計算する）。初日先頭の就寝スロットは前夜の就寝なので、
+ * 開始時刻が何時でも初日の活動には含めない。外れた時間帯は
+ * `skippedFirstDaySlots` に入る。2日目以降は通常通り全時間帯を展開する。
  */
 export function buildExpandedTimeline(
 	timeSlots: TimeSlot[],
 	simulationDays: number,
 	startDayOfWeek?: Weekday,
+	startTimeMinutes?: number | null,
 ): ExpandedTimeline {
 	const days = clampSimulationDays(simulationDays);
 	const baseDaySlots = buildBaseDaySlots(timeSlots);
 	const expandedSlots: ExpandedTimelineSlot[] = [];
 	const slotsByDay: TimeSlot[][] = [];
 	const dayBands: DayBandMarker[] = [];
+	const skippedFirstDaySlots: ExpandedTimelineSlot[] = [];
+	const normalizedStartTimeMinutes =
+		normalizeStartTimeMinutes(startTimeMinutes);
+	const startPositionMinutes =
+		normalizedStartTimeMinutes === null
+			? null
+			: dayCyclePositionMinutes(normalizedStartTimeMinutes);
 
 	if (baseDaySlots.length === 0) {
 		return {
@@ -145,6 +171,7 @@ export function buildExpandedTimeline(
 			expandedSlots,
 			dayBands,
 			slotsByDay,
+			skippedFirstDaySlots,
 		};
 	}
 
@@ -155,9 +182,45 @@ export function buildExpandedTimeline(
 		baseDaySlots.some((slot) => slot.id === `${firstSlot.id}-end`);
 
 	for (let dayIndex = 0; dayIndex < days; dayIndex++) {
-		const sourceSlots = (
+		const daySourceSlots = (
 			dayIndex > 0 && hasSleepStartCopy ? baseDaySlots.slice(1) : baseDaySlots
 		).filter((slot) => isTimeSlotOnDay(slot, dayIndex));
+		// 初日だけ開始時刻より前の時間帯を外す。初日先頭の就寝スロットや
+		// 就寝〜起床の間にある深夜の時間帯は前夜のもの（位置は前日分として
+		// 負）なので、開始時刻が何時でも初日の活動には含めない。
+		const wakeSlotIndex = daySourceSlots.findIndex(
+			(slot) => getDisplayLabel(slot) === "wake",
+		);
+		const wakePositionMinutes =
+			wakeSlotIndex >= 0
+				? dayCyclePositionMinutes(parseTime(daySourceSlots[wakeSlotIndex].time))
+				: null;
+		const sourceSlots: TimeSlot[] = [];
+		const sourceSlotIndexes: number[] = [];
+		daySourceSlots.forEach((slot, slotIndexInDay) => {
+			if (dayIndex === 0 && startPositionMinutes !== null) {
+				const cyclePositionMinutes = dayCyclePositionMinutes(
+					parseTime(slot.time),
+				);
+				const isPreviousNightSlot =
+					wakePositionMinutes !== null &&
+					slotIndexInDay < wakeSlotIndex &&
+					cyclePositionMinutes > wakePositionMinutes;
+				const positionMinutes =
+					cyclePositionMinutes - (isPreviousNightSlot ? MINUTES_PER_DAY : 0);
+				if (positionMinutes < startPositionMinutes) {
+					skippedFirstDaySlots.push({
+						slot: { ...slot, id: `${slot.id}__day0` },
+						originalSlotId: slot.id,
+						dayIndex: 0,
+						slotIndexInDay,
+					});
+					return;
+				}
+			}
+			sourceSlots.push(slot);
+			sourceSlotIndexes.push(slotIndexInDay);
+		});
 		if (sourceSlots.length === 0) {
 			slotsByDay.push([]);
 			continue;
@@ -168,19 +231,16 @@ export function buildExpandedTimeline(
 				? findSundayMealRelocation(sourceSlots)
 				: null;
 		const daySlots: TimeSlot[] = [];
-		for (
-			let slotIndexInDay = 0;
-			slotIndexInDay < sourceSlots.length;
-			slotIndexInDay++
-		) {
-			const originalSlot = sourceSlots[slotIndexInDay];
+		for (let sourceIndex = 0; sourceIndex < sourceSlots.length; sourceIndex++) {
+			const slotIndexInDay = sourceSlotIndexes[sourceIndex];
+			const originalSlot = sourceSlots[sourceIndex];
 			const displaySlotId = `${originalSlot.id}__day${dayIndex}`;
 			const slot: TimeSlot = {
 				...originalSlot,
 				id: displaySlotId,
 				hasMeal: resolveExpandedHasMeal(
 					originalSlot,
-					slotIndexInDay,
+					sourceIndex,
 					mealRelocation,
 				),
 			};
@@ -209,5 +269,6 @@ export function buildExpandedTimeline(
 		expandedSlots,
 		dayBands,
 		slotsByDay,
+		skippedFirstDaySlots,
 	};
 }

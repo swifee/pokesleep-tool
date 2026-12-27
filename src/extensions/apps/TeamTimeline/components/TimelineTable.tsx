@@ -91,6 +91,8 @@ interface TimelineTableProps {
 	readOnly?: boolean;
 	/** 開始時点の累積カビゴンエナジー（日別累積EP表示の起点） */
 	initialSnorlaxEP?: number;
+	/** 初日の開始時刻（0時からの経過分）。初日の表示をその時刻以降に絞る */
+	startTimeMinutes?: number | null;
 }
 
 const TEAM_SLOT_KEYS = [
@@ -138,6 +140,7 @@ const TimelineTable = React.memo(
 		displayMode = "detailed",
 		readOnly = false,
 		initialSnorlaxEP = 0,
+		startTimeMinutes = null,
 	}: TimelineTableProps) => {
 		const { t } = useTranslation();
 		const [swapDragSource, setSwapDragSource] =
@@ -178,8 +181,9 @@ const TimelineTable = React.memo(
 					timeSlots,
 					simulationDays,
 					resolvedStartDayOfWeek,
+					startTimeMinutes,
 				),
-			[timeSlots, simulationDays, resolvedStartDayOfWeek],
+			[timeSlots, simulationDays, resolvedStartDayOfWeek, startTimeMinutes],
 		);
 		const slotOrderById = useMemo(() => {
 			const entries = expandedTimeline.baseDaySlots.map(
