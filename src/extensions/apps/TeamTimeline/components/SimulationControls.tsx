@@ -27,9 +27,11 @@ import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes"
 import {
 	isWeekday,
 	MAX_SIMULATION_DAYS,
+	normalizeStartTimeMinutes,
 	resolveStartDayOfWeek,
 	type Weekday,
 } from "../types/TimeSlotTypes";
+import { formatTime, parseTime } from "../utils/TimeSlotUtils";
 import {
 	getWeekdayDefaultLabel,
 	getWeekdayLabelKey,
@@ -50,6 +52,8 @@ interface SimulationControlsProps {
 	startDayOfWeek: Weekday;
 	/** 開始時点の累積カビゴンエナジー（EP）。週途中から残り日数を計算するときに入力する */
 	initialSnorlaxEP?: number;
+	/** 初日の開始時刻（0時からの経過分）。一日の途中から計算するときに入力する */
+	startTimeMinutes?: number | null;
 	multiTrialCount: number;
 	simulationLoading: boolean;
 	simulationProgress: number;
@@ -64,6 +68,7 @@ interface SimulationControlsProps {
 	onSimulationDaysChange: (days: number) => void;
 	onStartDayOfWeekChange: (weekday: Weekday) => void;
 	onInitialSnorlaxEPChange?: (ep: number) => void;
+	onStartTimeMinutesChange?: (minutes: number | null) => void;
 	onTrialCountChange: (count: number) => void;
 	onRunSimulation: () => void;
 }
@@ -111,6 +116,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 	simulationDays,
 	startDayOfWeek,
 	initialSnorlaxEP = 0,
+	startTimeMinutes = null,
 	multiTrialCount,
 	simulationLoading,
 	simulationProgress,
@@ -123,6 +129,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 	onSimulationDaysChange,
 	onStartDayOfWeekChange,
 	onInitialSnorlaxEPChange,
+	onStartTimeMinutesChange,
 	onTrialCountChange,
 	onRunSimulation,
 }) => {
@@ -256,6 +263,18 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 		// カンマ区切りで貼り付けても受け付ける。空欄は 0 とする。
 		const digits = event.target.value.replace(/[^0-9]/g, "");
 		onInitialSnorlaxEPChange?.(digits === "" ? 0 : Number.parseInt(digits, 10));
+	};
+
+	const normalizedStartTimeMinutes =
+		normalizeStartTimeMinutes(startTimeMinutes);
+	const handleStartTimeChange = (
+		event: React.ChangeEvent<HTMLInputElement>,
+	) => {
+		// 空欄は未設定（一日の始まりから計算する従来動作）に戻す
+		const value = event.target.value;
+		onStartTimeMinutesChange?.(
+			value === "" ? null : normalizeStartTimeMinutes(parseTime(value)),
+		);
 	};
 
 	return (
@@ -494,6 +513,52 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({
 							inputProps={{
 								inputMode: "numeric",
 								"aria-label": t("TeamTimeline.initial snorlax ep", "開始時EP"),
+							}}
+						/>
+					</Box>
+				)}
+
+				{onStartTimeMinutesChange && (
+					<Box
+						sx={{
+							display: "flex",
+							flexDirection: "column",
+							gap: "2px",
+							width: "92px",
+						}}
+					>
+						<Typography sx={CONTROL_LABEL_STYLE}>
+							{t("TeamTimeline.start time", "開始時刻")}
+						</Typography>
+						<TextField
+							type="time"
+							value={
+								normalizedStartTimeMinutes === null
+									? ""
+									: formatTime(normalizedStartTimeMinutes)
+							}
+							onChange={handleStartTimeChange}
+							size="small"
+							data-testid="start-time-input"
+							title={t(
+								"TeamTimeline.start time note",
+								"一日の途中（例: 夜21時）から残りの日数を計算するとき、開始時刻を入力してください。初日はその時刻より前の活動・料理を行わず、最初のリサーチはその夜の就寝で発生します。空欄では一日の始まりから計算します。AM4:00を一日の始まりとし、0〜3時台はその日の深夜として扱います。",
+							)}
+							sx={{
+								width: "92px",
+								"& .MuiInputBase-root": {
+									borderRadius: COMPACT_CONTROL_RADIUS,
+									height: "20px",
+								},
+								"& input": {
+									...CONTROL_VALUE_STYLE,
+									color: "#303030",
+									px: "6px",
+									py: "2px",
+								},
+							}}
+							inputProps={{
+								"aria-label": t("TeamTimeline.start time", "開始時刻"),
 							}}
 						/>
 					</Box>

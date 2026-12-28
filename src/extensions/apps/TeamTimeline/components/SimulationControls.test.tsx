@@ -542,6 +542,23 @@ describe("SimulationControls", () => {
 		expect(onInitialSnorlaxEPChange).toHaveBeenCalledWith(0);
 	});
 
+	it("reports start time input, with blank meaning unset", () => {
+		const onStartTimeMinutesChange = vi.fn();
+		renderControls({
+			startTimeMinutes: 21 * 60,
+			onStartTimeMinutesChange,
+		});
+
+		const input = screen.getByTestId("start-time-input") as HTMLInputElement;
+		expect(input.value).toBe("21:00");
+
+		fireEvent.change(input, { target: { value: "18:30" } });
+		expect(onStartTimeMinutesChange).toHaveBeenCalledWith(18 * 60 + 30);
+
+		fireEvent.change(input, { target: { value: "" } });
+		expect(onStartTimeMinutesChange).toHaveBeenCalledWith(null);
+	});
+
 	it("uses lighter progress track color while loading", () => {
 		renderControls({
 			simulationLoading: true,

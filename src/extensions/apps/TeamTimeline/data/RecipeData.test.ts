@@ -72,6 +72,35 @@ describe("RecipeData", () => {
 					{ name: "honey", count: 9 },
 				],
 			},
+			seedBombNaanAndCurry: {
+				category: "curry",
+				recipeBonus: 0.25,
+				ingredients: [
+					{ name: "corn", count: 12 },
+					{ name: "pumpkin", count: 12 },
+					{ name: "nuts", count: 15 },
+				],
+			},
+			greengrassCurryBun: {
+				category: "curry",
+				recipeBonus: 0.48,
+				ingredients: [
+					{ name: "soy", count: 8 },
+					{ name: "oil", count: 15 },
+					{ name: "herb", count: 20 },
+					{ name: "ginger", count: 20 },
+				],
+			},
+			slowpokeTailRollCake: {
+				category: "dessert",
+				recipeBonus: 0.61,
+				ingredients: [
+					{ name: "soy", count: 22 },
+					{ name: "egg", count: 33 },
+					{ name: "tail", count: 10 },
+					{ name: "nuts", count: 26 },
+				],
+			},
 		} as const;
 
 		for (const [name, recipe] of Object.entries(expected)) {

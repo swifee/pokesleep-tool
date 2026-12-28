@@ -152,6 +152,15 @@ export interface SimulationConfig {
 	 * 省略時・旧設定では 0（週初めから計算する従来動作）。
 	 */
 	initialSnorlaxEP?: number;
+	/**
+	 * 集計期間の初日の開始時刻（0時からの経過分、0〜1439）。
+	 * 一日の途中（例: 夜21時）から残り日数を計算するときに使う。
+	 * 初日はこの時刻より前の活動・料理を行わず、最初のリサーチは
+	 * その夜の就寝で発生する。AM4:00を一日の始まりとし、
+	 * 0〜3時台はその日の深夜として扱う。
+	 * 省略時・旧設定・null では従来通り一日の始まりから計算する。
+	 */
+	startTimeMinutes?: number | null;
 	/** リサーチ報酬シミュレーション設定（省略時は既定値を使用） */
 	researchRewardSettings?: ResearchRewardSettings;
 }
@@ -168,6 +177,24 @@ export function normalizeInitialSnorlaxEP(value: unknown): number {
 		return 0;
 	}
 	return Math.min(MAX_INITIAL_SNORLAX_EP, Math.floor(value));
+}
+
+/** 1日の分数 */
+export const MINUTES_PER_DAY = 24 * 60;
+
+/**
+ * 開始時刻（0時からの経過分）を安全な範囲に丸める。
+ * 未指定・不正値（NaN、範囲外、非数値）は null（従来動作）とする。
+ */
+export function normalizeStartTimeMinutes(value: unknown): number | null {
+	if (typeof value !== "number" || !Number.isFinite(value)) {
+		return null;
+	}
+	const minutes = Math.floor(value);
+	if (minutes < 0 || minutes >= MINUTES_PER_DAY) {
+		return null;
+	}
+	return minutes;
 }
 
 /** シミュレーション日数の最小値 */
@@ -223,6 +250,7 @@ export const DEFAULT_SIMULATION_CONFIG: SimulationConfig = {
 	pityProc: true,
 	startDayOfWeek: MONDAY,
 	initialSnorlaxEP: 0,
+	startTimeMinutes: null,
 };
 
 /**
