@@ -309,4 +309,31 @@ describe("QuickSimMemberList", () => {
 			"起用率合計: 40% / 500%",
 		);
 	});
+
+	it("toggles per-member usage lock for optimization", () => {
+		const { onChange } = renderList([
+			member(pikachu.id, 60),
+			{ ...member(eevee.id, 35), usageLocked: true },
+		]);
+
+		const pikaLock = screen.getByTestId("quick-sim-member-lock-1");
+		const eeveeLock = screen.getByTestId("quick-sim-member-lock-2");
+		expect(pikaLock.getAttribute("aria-pressed")).toBe("false");
+		expect(eeveeLock.getAttribute("aria-pressed")).toBe("true");
+		expect(
+			screen.getByTestId("quick-sim-usage-lock-note").textContent,
+		).toContain("最適化で起用率を固定");
+
+		fireEvent.click(pikaLock);
+		expect(onChange).toHaveBeenLastCalledWith([
+			{ ...member(pikachu.id, 60), usageLocked: true },
+			{ ...member(eevee.id, 35), usageLocked: true },
+		]);
+
+		fireEvent.click(eeveeLock);
+		expect(onChange).toHaveBeenLastCalledWith([
+			member(pikachu.id, 60),
+			member(eevee.id, 35),
+		]);
+	});
 });

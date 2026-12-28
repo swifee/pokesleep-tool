@@ -162,4 +162,46 @@ describe("QuickSimStorage", () => {
 			{ pokemonId: eevee.id, usagePercent: 67, usageMode: "even" },
 		]);
 	});
+
+	it("persists and restores usageLocked only when enabled", () => {
+		const pikachu = createItem("Pikachu", 1);
+		const eevee = createItem("Eevee", 2);
+		const box = new PokemonBox([pikachu, eevee]);
+
+		saveQuickSimSettingsToStorage(
+			{
+				members: [
+					{
+						pokemonId: pikachu.id,
+						usagePercent: 35,
+						usageMode: "sleep",
+						usageLocked: true,
+					},
+					{
+						pokemonId: eevee.id,
+						usagePercent: 65,
+						usageMode: "even",
+						usageLocked: false,
+					},
+				],
+			},
+			box,
+		);
+
+		const raw = localStorage.getItem(STORAGE_KEY_QUICK_SIM) ?? "";
+		expect(raw).toContain('"usageLocked":true');
+		expect(raw).not.toContain('"usageLocked":false');
+
+		expect(loadQuickSimSettingsFromStorage(box)).toEqual({
+			members: [
+				{
+					pokemonId: pikachu.id,
+					usagePercent: 35,
+					usageMode: "sleep",
+					usageLocked: true,
+				},
+				{ pokemonId: eevee.id, usagePercent: 65, usageMode: "even" },
+			],
+		});
+	});
 });

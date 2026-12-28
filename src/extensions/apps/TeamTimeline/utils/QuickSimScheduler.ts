@@ -7,15 +7,18 @@
  * 内部では期間全体を「枠 × 分」の格子で持ち、最後に区間列へ変換する。
  *
  * 方針:
+ * 0. 就寝中（就寝〜起床 `[0, sleepMinutes)`）の枠は不可分とし、どの起用方法・設定でも
+ *    就寝中の入れ替えは一切行わない。設定した起用率を厳密に満たすと就寝中に切り替わる
+ *    場合は、就寝時刻・起床時刻の境界に揃える（実際の起用率が設定値から前後する）。
  * 1. 起用方法が固定のメンバーを、前半 → 後半 → 前半・就寝 → 前半・日中 →
  *    後半・就寝 → 後半・日中 → 就寝 → 日中 の順に先に配置する。
- *    - 前半: 期間の先頭から、期間全体の起用時間に達するまで連続して起用する。
- *    - 後半: 期間の末尾から遡って、期間全体の起用時間に達するまで連続して起用する。
- *    - 就寝: 毎日、就寝時刻から起用時間だけ連続して起用する。
- *    - 日中: 毎日、起床時刻から起用時間だけ連続して起用する（足りなければ就寝中へ回る）。
+ *    - 前半: 期間の先頭から連続して起用する（就寝中の途中で終わる場合は近い境界に揃える）。
+ *    - 後半: 期間の末尾から遡って連続して起用する（就寝中の途中で始まる場合は近い境界に揃える）。
+ *    - 就寝: 就寝中を丸ごと 1 晩単位で優先して起用する。
+ *    - 日中: 毎日、起床時刻から起用時間だけ連続して起用する（足りなければ 1 晩単位で就寝中へ回る）。
  *    - 前半・就寝／前半・日中／後半・就寝／後半・日中: 希望の半分の中の
  *      希望の時間帯を最優先し、足りなければもう一方の半分の同じ時間帯、
- *      次に希望の半分の残りの時間帯、最後に残りへ回る。
+ *      次に希望の半分の残りの時間帯、最後に残りへ回る（就寝中は常に 1 晩単位）。
  *    希望の時刻に空き枠がなければ、その方法の中で最も近い空きへずらす。
  * 2. 均等のメンバーは、残った空きに毎日同じ時間だけ詰める。前半・後半で日ごとの
  *    空きが偏るときは、足りない分を空きのある日に均等に振り分ける。
@@ -24,7 +27,8 @@
  *    - 残りの起用時間を起床後の時間帯に詰める。まずは各メンバーが連続して
  *      1つの枠に入る「自然な」配置を試し、収まらなければ枠順に詰める
  *      （McNaughton の巻き付け法）。
- *    それでも満たせないときだけ、就寝中の入れ替えを許す（Phase 2）。
+ *    それでも満たせないときは、就寝中の入れ替えを行わず、起用時間の長いメンバーを
+ *    1 晩単位の夜担当に充て、残りを起床後の空きに詰める（入り切らない分は切り捨てる）。
  * 3. 残りのメンバーは、均等まで全員を置いた後の空きへ、均等と同じ手順で詰める。
  *    決まった時間帯を持たないので、他のメンバーが取らなかった時間だけを使う。
  * 4. 最後に枠の割り当てを引き直す（rethreadLanes）。上の手順は「誰がいつ編成に
@@ -562,6 +566,75 @@ class PeriodGrid {
 	}
 
 	/**
+	 * 指定した日の就寝時間帯 `[0, sleepMinutes)` を丸ごと 1 晩単位で占有する。
+	 * 就寝中の入れ替えを作らないため、枠が丸ごと空いていて全分で競合しない場合だけ配置する。
+	 */
+	occupyNightBlock(
+		pokemonId: number,
+		dayIndex: number,
+		sleepMinutes: number,
+	): boolean {
+		const day = this.days[dayIndex];
+		if (!day) {
+			return false;
+		}
+		if (day.isPresent(pokemonId, 0)) {
+			return true;
+		}
+		if (day.isRangeBlocked(pokemonId, 0, sleepMinutes)) {
+			return false;
+		}
+		const prevMinute = dayIndex * MINUTES_PER_DAY - 1;
+		const wakeMinute = dayIndex * MINUTES_PER_DAY + sleepMinutes;
+		const byUsage = allLaneIndexes().sort(
+			(left, right) =>
+				this.usedMinutesByLane[right] - this.usedMinutesByLane[left] ||
+				left - right,
+		);
+		const candidates = [
+			...byUsage.filter(
+				(laneIndex) =>
+					this.occupantAt(laneIndex, prevMinute) === pokemonId ||
+					this.occupantAt(laneIndex, wakeMinute) === pokemonId,
+			),
+			...byUsage,
+		];
+		const laneIndex = candidates.find((candidate) =>
+			day.isRangeFree(candidate, 0, sleepMinutes),
+		);
+		if (laneIndex === undefined) {
+			return false;
+		}
+		day.occupyRange(laneIndex, 0, sleepMinutes, pokemonId);
+		this.usedMinutesByLane[laneIndex] += sleepMinutes;
+		return true;
+	}
+
+	/**
+	 * 指定した日の日中 `[sleepMinutes, MINUTES_PER_DAY)` だけに配置する。
+	 * 置けなかった分数を返す。
+	 */
+	sweepDaytime(
+		pokemonId: number,
+		dayIndex: number,
+		sleepMinutes: number,
+		minutes: number,
+		reverse = false,
+	): number {
+		if (minutes <= 0) {
+			return 0;
+		}
+		const origin = dayIndex * MINUTES_PER_DAY;
+		const start = origin + sleepMinutes;
+		const end = origin + MINUTES_PER_DAY;
+		return this.sweep(
+			pokemonId,
+			minutes,
+			reverse ? descendingMinutes(start, end) : ascendingMinutes(start, end),
+		);
+	}
+
+	/**
 	 * 枠の割り当てを引き直す。各時刻に「誰が編成に入っているか」は変えずに、
 	 * 続投するメンバーは同じ枠に残し、新しく入るメンバーは同じ時刻に抜けた
 	 * メンバーの枠（なければ若い番号の空き枠）へ入れる。
@@ -623,7 +696,7 @@ class PeriodGrid {
 	 * 自分が別の枠に入る）。その場合は `rethreadLanes` でひとつの枠にまとめ直し、
 	 * 空いた枠をまた埋める（`fillAndRethreadLanes`）。
 	 */
-	fillEmptyLanes(): boolean {
+	fillEmptyLanes(sleepMinutes: number): boolean {
 		const totalMinutes = this.totalMinutes;
 		let filled = false;
 		for (const laneIndex of allLaneIndexes()) {
@@ -645,14 +718,51 @@ class PeriodGrid {
 				const next = this.occupantAt(laneIndex, end);
 				let cursor = start;
 				if (previous !== FREE) {
-					while (cursor < end && this.tryOccupy(laneIndex, cursor, previous)) {
+					while (cursor < end) {
+						const minuteInDay = cursor % MINUTES_PER_DAY;
+						if (minuteInDay === 0) {
+							// 就寝時間帯は 1 晩丸ごと埋められるときだけ埋める（睡眠中入れ替え防止）
+							if (
+								cursor + sleepMinutes > end ||
+								!this.tryOccupyRange(
+									laneIndex,
+									cursor,
+									cursor + sleepMinutes,
+									previous,
+								)
+							) {
+								break;
+							}
+							cursor += sleepMinutes;
+							filled = true;
+							continue;
+						}
+						if (!this.tryOccupy(laneIndex, cursor, previous)) {
+							break;
+						}
 						cursor++;
 						filled = true;
 					}
 				}
 				if (next !== FREE) {
 					let tail = end - 1;
-					while (tail >= cursor && this.tryOccupy(laneIndex, tail, next)) {
+					while (tail >= cursor) {
+						const minuteInDay = tail % MINUTES_PER_DAY;
+						if (minuteInDay === sleepMinutes - 1) {
+							const nightStart = tail - sleepMinutes + 1;
+							if (
+								nightStart < cursor ||
+								!this.tryOccupyRange(laneIndex, nightStart, tail + 1, next)
+							) {
+								break;
+							}
+							tail = nightStart - 1;
+							filled = true;
+							continue;
+						}
+						if (!this.tryOccupy(laneIndex, tail, next)) {
+							break;
+						}
 						tail--;
 						filled = true;
 					}
@@ -666,10 +776,26 @@ class PeriodGrid {
 	 * 空きがなくなる（または埋められなくなる）まで、空きを埋めては枠を引き直す。
 	 * 埋めるたびに空き分数は減るので必ず終わる。
 	 */
-	fillAndRethreadLanes(): void {
-		while (this.fillEmptyLanes()) {
+	fillAndRethreadLanes(sleepMinutes: number): void {
+		while (this.fillEmptyLanes(sleepMinutes)) {
 			this.rethreadLanes();
 		}
+	}
+
+	/** 指定範囲（同一日内）を競合なく置けるならまとめて配置する */
+	private tryOccupyRange(
+		laneIndex: number,
+		start: number,
+		end: number,
+		pokemonId: number,
+	): boolean {
+		const { day, minuteInDay: startInDay } = this.split(start);
+		const endInDay = startInDay + (end - start);
+		if (day.isRangeBlocked(pokemonId, startInDay, endInDay)) {
+			return false;
+		}
+		day.occupyRange(laneIndex, startInDay, endInDay, pokemonId);
+		return true;
 	}
 
 	/** その時刻に置けるなら 1 分だけ配置する */
@@ -714,66 +840,122 @@ function* descendingMinutes(start: number, end: number): Generator<number> {
 	}
 }
 
-/** 起床時刻から始めて、就寝中へ回り込む1日分の時刻列 */
-function* daytimeFirstMinutes(
-	dayIndex: number,
-	sleepMinutes: number,
-): Generator<number> {
-	const origin = dayIndex * MINUTES_PER_DAY;
-	for (let offset = 0; offset < MINUTES_PER_DAY; offset++) {
-		yield origin + ((sleepMinutes + offset) % MINUTES_PER_DAY);
+/**
+ * dayCount 日の中から count 個を均等に散らしたインデックスを先に並べ、
+ * 残りの日をその後に並べた日順を作る（就寝 1 晩単位の割り当て用）。
+ */
+function buildEvenlySpacedDayOrder(dayCount: number, count: number): number[] {
+	const preferred: number[] = [];
+	const seen = new Set<number>();
+	const clamped = Math.max(0, Math.min(dayCount, count));
+	for (let step = 0; step < clamped; step++) {
+		const dayIndex = Math.floor((step * dayCount) / clamped);
+		if (!seen.has(dayIndex)) {
+			seen.add(dayIndex);
+			preferred.push(dayIndex);
+		}
 	}
+	for (let dayIndex = 0; dayIndex < dayCount; dayIndex++) {
+		if (!seen.has(dayIndex)) {
+			preferred.push(dayIndex);
+		}
+	}
+	return preferred;
 }
 
 /**
- * 前半・後半と就寝・日中を組み合わせた起用方法の時刻列。
+ * 前半・後半と就寝・日中を組み合わせた起用方法を、就寝 1 晩単位を保ったまま配置する。
  * 希望の半分×希望の時間帯 → もう一方の半分×希望の時間帯 →
- * 希望の半分×残りの時間帯 → 残り の順に並べる。
- * 前半は期間の先頭側から、後半は期間の末尾側から埋める。
- * 1日の中では就寝中が [0, sleepMinutes)、日中が [sleepMinutes, 1440)。
+ * 希望の半分×残りの時間帯 → 残り の順に埋める。
  */
-function* combinedHalfWindowMinutes(
-	dayCount: number,
+function placeCombinedHalfWindowJob(
+	grid: PeriodGrid,
+	job: ScheduleJob,
 	sleepMinutes: number,
 	preferSecondHalf: boolean,
 	preferSleep: boolean,
-): Generator<number> {
+): void {
+	const dayCount = grid.days.length;
 	const totalMinutes = dayCount * MINUTES_PER_DAY;
 	const midpoint = Math.floor(totalMinutes / 2);
 	const inPreferredHalf = (minute: number): boolean =>
 		preferSecondHalf ? minute >= midpoint : minute < midpoint;
-	const inPreferredWindow = (minute: number): boolean => {
-		const minuteInDay = minute % MINUTES_PER_DAY;
-		return preferSleep
-			? minuteInDay < sleepMinutes
-			: minuteInDay >= sleepMinutes;
-	};
+	const nightInPreferredHalf = (dayIndex: number): boolean =>
+		inPreferredHalf(dayIndex * MINUTES_PER_DAY + sleepMinutes / 2);
 	const categories: readonly (readonly [boolean, boolean])[] = [
 		[true, true],
 		[false, true],
 		[true, false],
 		[false, false],
 	];
+	let remaining = job.minutes * dayCount;
+	let placedAny = false;
+	const dayIndexes = Array.from({ length: dayCount }, (_, index) =>
+		preferSecondHalf ? dayCount - 1 - index : index,
+	);
 	for (const [wantPreferredHalf, wantPreferredWindow] of categories) {
+		if (remaining <= 0) {
+			break;
+		}
+		const targetIsSleep = wantPreferredWindow ? preferSleep : !preferSleep;
+		if (targetIsSleep) {
+			for (const dayIndex of dayIndexes) {
+				if (nightInPreferredHalf(dayIndex) !== wantPreferredHalf) {
+					continue;
+				}
+				if (remaining < sleepMinutes / 2) {
+					if (!placedAny && preferSleep) {
+						if (grid.occupyNightBlock(job.pokemonId, dayIndex, sleepMinutes)) {
+							remaining = 0;
+							placedAny = true;
+							break;
+						}
+						continue;
+					}
+					break;
+				}
+				if (grid.occupyNightBlock(job.pokemonId, dayIndex, sleepMinutes)) {
+					remaining = Math.max(0, remaining - sleepMinutes);
+					placedAny = true;
+					if (remaining <= 0) {
+						break;
+					}
+				}
+			}
+			// 希望が就寝のとき、残り時間が半晩未満なら昼にはみ出さず終了する
+			if (preferSleep && placedAny && remaining < sleepMinutes / 2) {
+				break;
+			}
+			continue;
+		}
+		// 日中区間は 1 分単位で配置する
+		const daytimeMinutes: number[] = [];
 		if (preferSecondHalf) {
 			for (let minute = totalMinutes - 1; minute >= 0; minute--) {
+				const minuteInDay = minute % MINUTES_PER_DAY;
 				if (
-					inPreferredHalf(minute) === wantPreferredHalf &&
-					inPreferredWindow(minute) === wantPreferredWindow
+					minuteInDay >= sleepMinutes &&
+					inPreferredHalf(minute) === wantPreferredHalf
 				) {
-					yield minute;
+					daytimeMinutes.push(minute);
 				}
 			}
 		} else {
 			for (let minute = 0; minute < totalMinutes; minute++) {
+				const minuteInDay = minute % MINUTES_PER_DAY;
 				if (
-					inPreferredHalf(minute) === wantPreferredHalf &&
-					inPreferredWindow(minute) === wantPreferredWindow
+					minuteInDay >= sleepMinutes &&
+					inPreferredHalf(minute) === wantPreferredHalf
 				) {
-					yield minute;
+					daytimeMinutes.push(minute);
 				}
 			}
 		}
+		const after = grid.sweep(job.pokemonId, remaining, daytimeMinutes);
+		if (after < remaining) {
+			placedAny = true;
+		}
+		remaining = after;
 	}
 }
 
@@ -793,6 +975,7 @@ function isFillMode(mode: QuickSimUsageMode): boolean {
 
 /**
  * 起用方法が固定のメンバーを、優先順位の順に配置する。
+ * 就寝時間帯 `[0, sleepMinutes)` は常に 1 晩単位で配置し、就寝中の入れ替えを発生させない。
  */
 function placeFixedJobs(
 	grid: PeriodGrid,
@@ -800,57 +983,173 @@ function placeFixedJobs(
 	sleepMinutes: number,
 ): void {
 	const dayCount = grid.days.length;
+	const awakeMinutes = MINUTES_PER_DAY - sleepMinutes;
 	const sorted = jobs
 		.filter((job) => !isFillMode(job.mode))
 		.sort(compareFixedJobs);
 	for (const job of sorted) {
 		switch (job.mode) {
-			case "sleep":
-				for (let dayIndex = 0; dayIndex < dayCount; dayIndex++) {
-					const origin = dayIndex * MINUTES_PER_DAY;
-					grid.sweep(
-						job.pokemonId,
-						job.minutes,
-						ascendingMinutes(origin, origin + MINUTES_PER_DAY),
+			case "sleep": {
+				if (job.minutes >= sleepMinutes) {
+					for (let dayIndex = 0; dayIndex < dayCount; dayIndex++) {
+						const tookNight = grid.occupyNightBlock(
+							job.pokemonId,
+							dayIndex,
+							sleepMinutes,
+						);
+						const dayRemaining = tookNight
+							? job.minutes - sleepMinutes
+							: job.minutes;
+						grid.sweepDaytime(
+							job.pokemonId,
+							dayIndex,
+							sleepMinutes,
+							dayRemaining,
+							false,
+						);
+					}
+				} else {
+					const targetNights = Math.min(
+						dayCount,
+						Math.max(1, Math.round((job.minutes * dayCount) / sleepMinutes)),
 					);
+					const dayOrder = buildEvenlySpacedDayOrder(dayCount, targetNights);
+					const placedDays = new Set<number>();
+					for (const dayIndex of dayOrder) {
+						if (placedDays.size >= targetNights) {
+							break;
+						}
+						if (grid.occupyNightBlock(job.pokemonId, dayIndex, sleepMinutes)) {
+							placedDays.add(dayIndex);
+						}
+					}
+					// 夜が満席または排他で入れなかった分は、その日の日中へ回る
+					for (const dayIndex of dayOrder) {
+						if (placedDays.size >= targetNights) {
+							break;
+						}
+						if (placedDays.has(dayIndex)) {
+							continue;
+						}
+						const leftover = grid.sweepDaytime(
+							job.pokemonId,
+							dayIndex,
+							sleepMinutes,
+							job.minutes,
+							false,
+						);
+						if (leftover < job.minutes) {
+							placedDays.add(dayIndex);
+						}
+					}
 				}
 				break;
-			case "daytime":
+			}
+			case "daytime": {
+				const dailyDaytime = Math.min(job.minutes, awakeMinutes);
 				for (let dayIndex = 0; dayIndex < dayCount; dayIndex++) {
-					grid.sweep(
+					grid.sweepDaytime(
 						job.pokemonId,
-						job.minutes,
-						daytimeFirstMinutes(dayIndex, sleepMinutes),
+						dayIndex,
+						sleepMinutes,
+						dailyDaytime,
+						false,
 					);
 				}
+				if (job.minutes > awakeMinutes) {
+					const totalDeficit = (job.minutes - awakeMinutes) * dayCount;
+					const extraNights = Math.min(
+						dayCount,
+						Math.round(totalDeficit / sleepMinutes),
+					);
+					const dayOrder = buildEvenlySpacedDayOrder(dayCount, extraNights);
+					let placedNights = 0;
+					for (const dayIndex of dayOrder) {
+						if (placedNights >= extraNights) {
+							break;
+						}
+						if (grid.occupyNightBlock(job.pokemonId, dayIndex, sleepMinutes)) {
+							placedNights++;
+						}
+					}
+				}
 				break;
-			case "firstHalf":
-				grid.sweep(
-					job.pokemonId,
-					job.minutes * dayCount,
-					ascendingMinutes(0, grid.totalMinutes),
-				);
+			}
+			case "firstHalf": {
+				let remaining = job.minutes * dayCount;
+				let placedAny = false;
+				for (
+					let dayIndex = 0;
+					dayIndex < dayCount && remaining > 0;
+					dayIndex++
+				) {
+					if (remaining >= sleepMinutes / 2) {
+						if (grid.occupyNightBlock(job.pokemonId, dayIndex, sleepMinutes)) {
+							remaining = Math.max(0, remaining - sleepMinutes);
+							placedAny = true;
+						}
+					} else if (placedAny) {
+						break;
+					}
+					if (remaining > 0) {
+						const after = grid.sweepDaytime(
+							job.pokemonId,
+							dayIndex,
+							sleepMinutes,
+							remaining,
+							false,
+						);
+						if (after < remaining) {
+							placedAny = true;
+						}
+						remaining = after;
+					}
+				}
 				break;
-			case "secondHalf":
-				grid.sweep(
-					job.pokemonId,
-					job.minutes * dayCount,
-					descendingMinutes(0, grid.totalMinutes),
-				);
+			}
+			case "secondHalf": {
+				let remaining = job.minutes * dayCount;
+				let placedAny = false;
+				for (
+					let dayIndex = dayCount - 1;
+					dayIndex >= 0 && remaining > 0;
+					dayIndex--
+				) {
+					const after = grid.sweepDaytime(
+						job.pokemonId,
+						dayIndex,
+						sleepMinutes,
+						remaining,
+						true,
+					);
+					if (after < remaining) {
+						placedAny = true;
+					}
+					remaining = after;
+					if (remaining <= 0) {
+						break;
+					}
+					if (remaining >= sleepMinutes / 2) {
+						if (grid.occupyNightBlock(job.pokemonId, dayIndex, sleepMinutes)) {
+							remaining = Math.max(0, remaining - sleepMinutes);
+							placedAny = true;
+						}
+					} else if (placedAny) {
+						break;
+					}
+				}
 				break;
+			}
 			case "firstHalfSleep":
 			case "firstHalfDaytime":
 			case "secondHalfSleep":
 			case "secondHalfDaytime":
-				grid.sweep(
-					job.pokemonId,
-					job.minutes * dayCount,
-					combinedHalfWindowMinutes(
-						dayCount,
-						sleepMinutes,
-						job.mode.startsWith("secondHalf"),
-						job.mode.endsWith("Sleep"),
-					),
+				placeCombinedHalfWindowJob(
+					grid,
+					job,
+					sleepMinutes,
+					job.mode.startsWith("secondHalf"),
+					job.mode.endsWith("Sleep"),
 				);
 				break;
 			default:
@@ -1200,17 +1499,136 @@ function scheduleDayWithProtectedSleep(
 }
 
 /**
- * Phase 2: 就寝中の入れ替えも許して、1日全体を枠順に詰める。
- * 置けなかった分は切り捨てる（起用率を満たせないメンバーとして報告する）。
+ * Phase 2（就寝中入れ替え禁止版）:
+ * Phase 1 で目標時間を厳密に満たせなかった場合でも、就寝中の入れ替えは一切行わない。
+ * 起用時間の長いメンバーから順に夜枠を 1 晩単位で割り当て、残りを日中の空きに詰める
+ * （夜枠に昇格した短いメンバーは 1 晩分増え、日中に収まらない分は切り捨てる）。
  */
-function scheduleDayWithSleepSwaps(
+function scheduleDayWithoutSleepSwaps(
 	base: DayGrid,
 	jobs: readonly DayJob[],
+	sleepMinutes: number,
 ): DayGrid {
+	const awakeMinutes = MINUTES_PER_DAY - sleepMinutes;
+	const nightCapableLanes = allLaneIndexes().filter((laneIndex) =>
+		base.isRangeFree(laneIndex, 0, sleepMinutes),
+	);
+	const canTakeNight = (job: DayJob, chosen: readonly DayJob[]): boolean =>
+		!base.isRangeBlocked(job.pokemonId, 0, sleepMinutes) &&
+		chosen.every(
+			(other) => !base.exclusions.get(job.pokemonId)?.has(other.pokemonId),
+		);
+	const sortedJobs = sortByMinutesDesc(jobs);
+	const nightJobs: DayJob[] = [];
+	for (const job of sortedJobs) {
+		if (nightJobs.length >= nightCapableLanes.length) {
+			break;
+		}
+		if (job.minutes < sleepMinutes || !canTakeNight(job, nightJobs)) {
+			continue;
+		}
+		nightJobs.push(job);
+	}
+	const awakeCapacity = base.countFreeMinutes(sleepMinutes, MINUTES_PER_DAY);
+	const computeRequiredDayMinutes = (
+		chosenNight: readonly DayJob[],
+	): number => {
+		const nightSet = new Set(chosenNight);
+		let total = 0;
+		for (const job of sortedJobs) {
+			if (nightSet.has(job)) {
+				total += Math.max(0, job.minutes - sleepMinutes);
+			} else {
+				total += Math.min(job.minutes, awakeMinutes);
+			}
+		}
+		return total;
+	};
+	for (const job of sortedJobs) {
+		if (nightJobs.length >= nightCapableLanes.length) {
+			break;
+		}
+		if (computeRequiredDayMinutes(nightJobs) <= awakeCapacity) {
+			break;
+		}
+		if (nightJobs.includes(job) || !canTakeNight(job, nightJobs)) {
+			continue;
+		}
+		nightJobs.push(job);
+	}
+
+	const nightSet = new Set(nightJobs);
+	const normalizedNightJobs: DayJob[] = nightJobs.map((job) => ({
+		pokemonId: job.pokemonId,
+		minutes: Math.max(sleepMinutes, job.minutes),
+	}));
+	const normalizedDayOnlyJobs: DayJob[] = sortedJobs
+		.filter((job) => !nightSet.has(job))
+		.map((job) => ({
+			pokemonId: job.pokemonId,
+			minutes: Math.min(job.minutes, awakeMinutes),
+		}))
+		.filter((job) => job.minutes > 0);
+
+	const packed =
+		packDayJobsNaturally(
+			base,
+			nightCapableLanes,
+			normalizedNightJobs,
+			normalizedDayOnlyJobs,
+			sleepMinutes,
+		) ??
+		packDayJobsWrapAround(
+			base,
+			nightCapableLanes,
+			normalizedNightJobs,
+			normalizedDayOnlyJobs,
+			sleepMinutes,
+		);
+	if (packed !== null) {
+		return packed;
+	}
+
 	const grid = base.clone();
-	const laneOrder = allLaneIndexes();
-	for (const job of sortByMinutesDesc(jobs)) {
-		grid.fillLaneMajor(job, laneOrder, 0, MINUTES_PER_DAY);
+	const otherLanes = allLaneIndexes().filter(
+		(laneIndex) => !nightCapableLanes.includes(laneIndex),
+	);
+	const laneOrder = [...nightCapableLanes, ...otherLanes];
+	const dayLine: DayJob[] = [
+		...sortByMinutesDesc(
+			normalizedNightJobs
+				.map((job) => ({
+					pokemonId: job.pokemonId,
+					minutes: job.minutes - sleepMinutes,
+				}))
+				.filter((job) => job.minutes > 0),
+		),
+		...sortByMinutesDesc(normalizedDayOnlyJobs),
+	];
+	for (const job of dayLine) {
+		grid.fillLaneMajor(job, laneOrder, sleepMinutes, MINUTES_PER_DAY);
+	}
+
+	const unassigned = normalizedNightJobs.map((job) => job.pokemonId);
+	const assignedLanes = new Set<number>();
+	for (const laneIndex of nightCapableLanes) {
+		const index = unassigned.indexOf(grid.lanes[laneIndex][sleepMinutes]);
+		if (index < 0) {
+			continue;
+		}
+		grid.occupyRange(laneIndex, 0, sleepMinutes, unassigned[index]);
+		unassigned.splice(index, 1);
+		assignedLanes.add(laneIndex);
+	}
+	for (const laneIndex of nightCapableLanes) {
+		if (assignedLanes.has(laneIndex) || unassigned.length === 0) {
+			continue;
+		}
+		const pokemonId = unassigned.shift();
+		if (pokemonId === undefined) {
+			break;
+		}
+		grid.occupyRange(laneIndex, 0, sleepMinutes, pokemonId);
 	}
 	return grid;
 }
@@ -1239,7 +1657,7 @@ function placeFillJobsOfMode(
 		}
 		const placed =
 			scheduleDayWithProtectedSleep(day, dayJobs, sleepMinutes) ??
-			scheduleDayWithSleepSwaps(day, dayJobs);
+			scheduleDayWithoutSleepSwaps(day, dayJobs, sleepMinutes);
 		placed.lanes.forEach((lane, laneIndex) => {
 			day.lanes[laneIndex].set(lane);
 		});
@@ -1511,7 +1929,7 @@ export function buildQuickSimSchedule(
 		)
 		.map((job) => job.pokemonId);
 	if (fillEmptyLanes) {
-		grid.fillAndRethreadLanes();
+		grid.fillAndRethreadLanes(structure.sleepMinutes);
 	}
 	const dayLanes = grid.days.map((day) => day.toLaneSegments());
 

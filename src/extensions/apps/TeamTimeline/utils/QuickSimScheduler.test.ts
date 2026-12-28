@@ -290,20 +290,26 @@ describe("buildQuickSimDaySchedule", () => {
 		expect(sixthSegments.length).toBeGreaterThan(1);
 	});
 
-	it("falls back to sleep swaps only when the settings cannot be met otherwise", () => {
-		// 15 members at 30% (432min < 480min sleep): nobody can cover a full night,
-		// so the night must be shared.
+	it("avoids sleep swaps even when no member covers a full night by assigning whole nights", () => {
+		// 15 members at 30% (432min < 480min sleep): 5 members take whole nights (480min)
+		// and the remaining 10 fit into the awake hours without any sleep swaps.
 		const list = members(...Array.from({ length: 15 }, () => 30));
 		const schedule = buildOrThrow(list);
-		expectValid(schedule, list);
-		expect(schedule.usesSleepSwaps).toBe(true);
+		expect(schedule.usesSleepSwaps).toBe(false);
+		expect(validateQuickSimSchedule(schedule, minutesById(schedule))).toEqual(
+			[],
+		);
 	});
 
-	it("needs sleep swaps when more than five members exceed the awake time", () => {
+	it("avoids sleep swaps when more than five members exceed the awake time", () => {
+		// 6 members at 70%: 5 take whole nights + daytime, the 6th takes the full awake time
+		// (slightly below 70%) so no swap ever occurs during sleep.
 		const list = members(70, 70, 70, 70, 70, 70);
 		const schedule = buildOrThrow(list);
-		expectValid(schedule, list);
-		expect(schedule.usesSleepSwaps).toBe(true);
+		expect(schedule.usesSleepSwaps).toBe(false);
+		expect(validateQuickSimSchedule(schedule, minutesById(schedule))).toEqual(
+			[],
+		);
 	});
 
 	it("avoids sleep swaps in a mixed case that plain wrap-around would break", () => {
@@ -349,7 +355,10 @@ describe("buildQuickSimDaySchedule", () => {
 				expect(usages.every((usage) => usage === 0)).toBe(true);
 				continue;
 			}
-			expectValid(result.schedule, list);
+			expect(result.schedule.usesSleepSwaps).toBe(false);
+			expect(
+				validateQuickSimSchedule(result.schedule, minutesById(result.schedule)),
+			).toEqual([]);
 		}
 	});
 
@@ -492,14 +501,21 @@ describe("buildQuickSimSchedule with usage modes", () => {
 		expect(schedule.usesSleepSwaps).toBe(false);
 	});
 
-	it("reports a sleep swap when a sleep member is shorter than the night", () => {
+	it("assigns a whole night instead of swapping mid-sleep when a sleep member is shorter than the night", () => {
 		const list = modeMembers([30, "sleep"], [100, "even"]);
 		const schedule = buildMultiOrThrow(list, 1);
-		expectMultiValid(schedule, list, 1);
 		expect(segmentsOf(schedule, 0, 200)).toEqual([
-			{ laneIndex: 0, startMinute: 0, endMinute: 432 },
+			{ laneIndex: 0, startMinute: 0, endMinute: SLEEP_MINUTES },
 		]);
-		expect(schedule.usesSleepSwaps).toBe(true);
+		expect(schedule.usesSleepSwaps).toBe(false);
+	});
+
+	it("assigns whole nights across a multi-day period for a short sleep member without sleep swaps", () => {
+		// 7日間で 20% (計2016分 ≒ 4.2晩) は 4 晩丸ごと配置し、睡眠中入れ替えは起こさない
+		const list = modeMembers([20, "sleep"], [100, "even"]);
+		const schedule = buildMultiOrThrow(list, 7);
+		expect(schedule.usesSleepSwaps).toBe(false);
+		expect(totalMinutesById(schedule).get(200)).toBe(4 * SLEEP_MINUTES);
 	});
 
 	it("starts a daytime member at the wake slot", () => {
@@ -516,21 +532,25 @@ describe("buildQuickSimSchedule with usage modes", () => {
 		expect(schedule.usesSleepSwaps).toBe(false);
 	});
 
-	it("wraps a daytime member into the night only when the awake time is too short", () => {
-		// 80% (1152min) > 960min awake: stays from waking to bedtime and 192min into the night.
+	it("keeps a daytime member out of mid-sleep when the awake time is too short", () => {
+		// 80% (1152min > 960min awake): 1日のみでは余り192分が半晩未満のため日中のみ配置し、
+		// 睡眠中入れ替えを起こさない。7日間なら不足1344分 ≒ 3晩丸ごとを追加する。
 		const list = modeMembers([80, "daytime"]);
-		const schedule = buildMultiOrThrow(list, 1);
-		expectMultiValid(schedule, list, 1);
-		expect(schedule.dayLanes[0][0]).toEqual([
-			{ pokemonId: 200, startMinute: 0, endMinute: 192 },
-			{ pokemonId: null, startMinute: 192, endMinute: SLEEP_MINUTES },
+		const oneDay = buildMultiOrThrow(list, 1);
+		expect(oneDay.usesSleepSwaps).toBe(false);
+		expect(oneDay.dayLanes[0][0]).toEqual([
+			{ pokemonId: null, startMinute: 0, endMinute: SLEEP_MINUTES },
 			{
 				pokemonId: 200,
 				startMinute: SLEEP_MINUTES,
 				endMinute: MINUTES_PER_DAY,
 			},
 		]);
-		expect(schedule.usesSleepSwaps).toBe(true);
+		const sevenDays = buildMultiOrThrow(list, 7);
+		expect(sevenDays.usesSleepSwaps).toBe(false);
+		expect(totalMinutesById(sevenDays).get(200)).toBe(
+			7 * (MINUTES_PER_DAY - SLEEP_MINUTES) + 3 * SLEEP_MINUTES,
+		);
 	});
 
 	it("places sleep before daytime and shifts the overflowing daytime member", () => {
@@ -573,8 +593,9 @@ describe("buildQuickSimSchedule with usage modes", () => {
 		const schedule = buildMultiOrThrow(list, 2);
 		expect(segmentsOf(schedule, 0, 205)).toEqual([]);
 		expect(segmentsOf(schedule, 1, 205)).toEqual([
-			{ laneIndex: 0, startMinute: 0, endMinute: 432 },
+			{ laneIndex: 0, startMinute: 0, endMinute: SLEEP_MINUTES },
 		]);
+		expect(schedule.usesSleepSwaps).toBe(false);
 		expect(schedule.unmetPokemonIds).toEqual([205]);
 	});
 
@@ -667,10 +688,10 @@ describe("buildQuickSimSchedule with usage modes", () => {
 		expect(spans(3)).toEqual([]);
 	});
 
-	it("keeps continuing members in their lanes when a first-half member hands over to a second-half member", () => {
+	it("keeps continuing members in their lanes and aligns a mid-sleep handover to the wake boundary", () => {
 		// Four 100% members plus 30% first half and 70% second half over 4 days:
-		// the two partial members share one lane (first half 1728min, then second half
-		// 4032min from 23:00 + 288min on day 1), and nobody else ever changes lanes.
+		// 1728min (day 0 + 288min) falls inside sleep on day 1, so the handover aligns
+		// to wake (480min) instead of swapping during sleep.
 		const list = modeMembers(
 			[100, "even"],
 			[100, "even"],
@@ -681,8 +702,10 @@ describe("buildQuickSimSchedule with usage modes", () => {
 		);
 		const days = 4;
 		const schedule = buildMultiOrThrow(list, days);
-		expectMultiValid(schedule, list, days);
-		expect(schedule.usesSleepSwaps).toBe(true);
+		expect(schedule.usesSleepSwaps).toBe(false);
+		expect(
+			validateQuickSimMultiDaySchedule(schedule, totalMinutesById(schedule)),
+		).toEqual([]);
 
 		const laneOfFullMember = new Map<number, number>();
 		for (let dayIndex = 0; dayIndex < days; dayIndex++) {
@@ -699,12 +722,41 @@ describe("buildQuickSimSchedule with usage modes", () => {
 		const sharedLane = segmentsOf(schedule, 0, 204)[0].laneIndex;
 		expect(schedule.dayLanes[0][sharedLane]).toEqual(fullLane(204));
 		expect(schedule.dayLanes[1][sharedLane]).toEqual([
-			{ pokemonId: 204, startMinute: 0, endMinute: 288 },
-			{ pokemonId: 203, startMinute: 288, endMinute: MINUTES_PER_DAY },
+			{ pokemonId: 204, startMinute: 0, endMinute: SLEEP_MINUTES },
+			{
+				pokemonId: 203,
+				startMinute: SLEEP_MINUTES,
+				endMinute: MINUTES_PER_DAY,
+			},
 		]);
 		expect(schedule.dayLanes[2][sharedLane]).toEqual(fullLane(203));
 		expect(schedule.dayLanes[3][sharedLane]).toEqual(fullLane(203));
 		expect(countLaneChanges(schedule)).toBe(0);
+	});
+
+	it("aligns a 7-day 60% firstHalf and 40% secondHalf handover to wake without sleep swaps", () => {
+		// 7日間で 60% (6048分 = 4日+288分) と 40% (4032分 = 2日+960分+192分) は
+		// Day 4 の起床時刻 (480分) でぴったり入れ替わり、睡眠中入れ替えは発生しない。
+		const list = modeMembers(
+			[100, "even"],
+			[100, "even"],
+			[100, "even"],
+			[100, "even"],
+			[60, "firstHalf"],
+			[40, "secondHalf"],
+		);
+		const schedule = buildMultiOrThrow(list, 7);
+		expect(schedule.usesSleepSwaps).toBe(false);
+		expect(emptySegments(schedule)).toEqual([]);
+		expect(segmentsOf(schedule, 4, 204)).toEqual([
+			expect.objectContaining({ startMinute: 0, endMinute: SLEEP_MINUTES }),
+		]);
+		expect(segmentsOf(schedule, 4, 205)).toEqual([
+			expect.objectContaining({
+				startMinute: SLEEP_MINUTES,
+				endMinute: MINUTES_PER_DAY,
+			}),
+		]);
 	});
 
 	it("moves even usage to the days left free by first-half members", () => {
@@ -862,18 +914,12 @@ describe("buildQuickSimSchedule with usage modes", () => {
 				expect(entries.every(([usage]) => usage === 0)).toBe(true);
 				continue;
 			}
-			const targets = getQuickSimTotalTargetMinutesById(list, days);
-			const unmet = new Set(result.schedule.unmetPokemonIds);
 			const errors = validateQuickSimMultiDaySchedule(
 				result.schedule,
-				targets,
-			).filter(
-				(error) =>
-					![...unmet].some((pokemonId) =>
-						error.startsWith(`pokemon ${pokemonId}: `),
-					),
+				totalMinutesById(result.schedule),
 			);
 			expect(errors).toEqual([]);
+			expect(result.schedule.usesSleepSwaps).toBe(false);
 			expect(result.schedule.dayLanes).toHaveLength(days);
 			expect(countLaneChanges(result.schedule)).toBe(0);
 		}
@@ -1127,16 +1173,11 @@ describe("buildQuickSimSchedule with exclusions", () => {
 				continue;
 			}
 			expectNoExcludedOverlap(result.schedule, exclusions);
-			const unmet = new Set(result.schedule.unmetPokemonIds);
+			expect(result.schedule.usesSleepSwaps).toBe(false);
 			const errors = validateQuickSimMultiDaySchedule(
 				result.schedule,
-				getQuickSimTotalTargetMinutesById(list, days),
+				totalMinutesById(result.schedule),
 				exclusions,
-			).filter(
-				(error) =>
-					![...unmet].some((pokemonId) =>
-						error.startsWith(`pokemon ${pokemonId}: `),
-					),
 			);
 			expect(errors).toEqual([]);
 			expect(countLaneChanges(result.schedule)).toBe(0);
@@ -1330,7 +1371,8 @@ describe("buildQuickSimSchedule with fillEmptyLanes", () => {
 				continue;
 			}
 			const schedule = result.schedule;
-			// 枠の整合性（隙間なし・同じメンバーが同時に 2 枠にいない）は保つ
+			// 枠の整合性（隙間なし・同じメンバーが同時に 2 枠にいない・就寝中入れ替えなし）は保つ
+			expect(schedule.usesSleepSwaps).toBe(false);
 			expect(
 				validateQuickSimMultiDaySchedule(schedule, totalMinutesById(schedule)),
 			).toEqual([]);

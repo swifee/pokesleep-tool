@@ -43,7 +43,7 @@ import {
 	QUICK_SIM_OPTIMIZER_SCREENING_LIMIT,
 	QUICK_SIM_OPTIMIZER_SEARCH_TRIALS,
 	QUICK_SIM_OPTIMIZER_SOLO_TRIALS,
-	QUICK_SIM_OPTIMIZER_TOTAL_UNITS,
+	QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 	type QuickSimCandidateEvaluation,
 	type QuickSimIngredientEvaluator,
 	type QuickSimIngredientSearchSettings,
@@ -60,7 +60,10 @@ import {
 	type QuickSimOptimizerResultEntry,
 	type QuickSimOptimizerTarget,
 } from "../types/QuickSimOptimizerTypes";
-import { QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT } from "../types/QuickSimTypes";
+import {
+	QUICK_SIM_MAX_USAGE_PERCENT,
+	QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT,
+} from "../types/QuickSimTypes";
 import {
 	initialIngredientsToStock,
 	stockKey,
@@ -69,11 +72,10 @@ import {
 import { runIngredientSearch } from "./QuickSimIngredientSearch";
 import {
 	buildSoloUnits,
-	generateNeighborUnits,
-	type QuickSimOptimizerUnits,
+	generateNeighborPercents,
+	percentsKey,
 	type QuickSimSoloTable,
-	selectTopCandidatesBySurrogate,
-	unitsKey,
+	selectTopPercentCandidatesBySurrogate,
 	unitsToPercents,
 } from "./QuickSimOptimizerCandidates";
 import {
@@ -86,6 +88,7 @@ import {
 	sortByMeanDesc,
 	splitRange,
 } from "./QuickSimOptimizerSearchCommon";
+import { clampQuickSimUsagePercent } from "./QuickSimScheduler";
 import {
 	DREAM_SHARD_BONUS_RATE_PER_MEMBER,
 	RESEARCH_EXP_BONUS_RATE_PER_MEMBER,
@@ -127,7 +130,6 @@ export interface QuickSimOptimizationInput {
 
 /** 候補ごとの評価の蓄積 */
 interface CandidateRecord {
-	units: number[];
 	percents: number[];
 	/** シード順の EP。先頭 n 件の平均が「n 試行の平均」 */
 	epBySeed: number[];
@@ -213,6 +215,8 @@ class SearchSession {
 	readonly controller: SearchController;
 	readonly target: QuickSimOptimizerTarget;
 	readonly objective: QuickSimOptimizerObjective;
+	/** メンバー順の固定起用率（%）。未固定のメンバーは null */
+	readonly fixedPercents: readonly (number | null)[];
 
 	constructor(private readonly input: QuickSimOptimizationInput) {
 		this.options = {
@@ -222,6 +226,11 @@ class SearchSession {
 		this.controller = new SearchController(input);
 		this.target = input.target ?? DEFAULT_QUICK_SIM_OPTIMIZER_TARGET;
 		this.objective = input.objective ?? DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE;
+		this.fixedPercents = input.members.map((member) =>
+			member.fixedUsagePercent === undefined
+				? null
+				: clampQuickSimUsagePercent(member.fixedUsagePercent),
+		);
 	}
 
 	get memberResearchBonusFlags(): readonly {
@@ -265,15 +274,14 @@ class SearchSession {
 		this.controller.reportProgress(phase, percent, completed, total);
 	}
 
-	getRecord(units: QuickSimOptimizerUnits): CandidateRecord {
-		const key = unitsKey(units);
+	getRecord(percents: QuickSimOptimizerPercents): CandidateRecord {
+		const key = percentsKey(percents);
 		const existing = this.records.get(key);
 		if (existing) {
 			return existing;
 		}
 		const record: CandidateRecord = {
-			units: [...units],
-			percents: unitsToPercents(units),
+			percents: [...percents],
 			epBySeed: [],
 			excluded: false,
 			usesSleepSwaps: false,
@@ -603,19 +611,25 @@ class SearchSession {
 	}
 }
 
-/** 1. 単体 EP 表（料理なし）。除外や失敗は 0 とみなす */
+/** 1. 単体 EP 表（料理なし）。固定メンバーは評価不要で 0 行、除外や失敗は 0 とみなす */
 async function buildSoloTable(
 	session: SearchSession,
 	soloTrials: number,
 ): Promise<QuickSimSoloTable> {
 	const memberCount = session.memberCount;
-	const soloRecords: CandidateRecord[][] = [];
+	const soloRecords: (CandidateRecord | null)[][] = [];
 	const flat: CandidateRecord[] = [];
 	for (let memberIndex = 0; memberIndex < memberCount; memberIndex++) {
-		const row: CandidateRecord[] = [];
+		if (session.fixedPercents[memberIndex] !== null) {
+			soloRecords.push(
+				Array.from({ length: QUICK_SIM_OPTIMIZER_MAX_UNITS }, () => null),
+			);
+			continue;
+		}
+		const row: (CandidateRecord | null)[] = [];
 		for (let units = 1; units <= QUICK_SIM_OPTIMIZER_MAX_UNITS; units++) {
 			const record = session.getRecord(
-				buildSoloUnits(memberCount, memberIndex, units),
+				unitsToPercents(buildSoloUnits(memberCount, memberIndex, units)),
 			);
 			row.push(record);
 			flat.push(record);
@@ -629,7 +643,7 @@ async function buildSoloTable(
 	const rawTable = soloRecords.map((row) => [
 		0,
 		...row.map((record) =>
-			record.excluded
+			record === null || record.excluded
 				? 0
 				: meanOfFirst(
 						getObjectiveValues(record, session.objective),
@@ -740,11 +754,13 @@ async function runScreeningAndRacing(
 	session.reportProgress("screening", screeningStart, 0, 0);
 	let screeningLimit = QUICK_SIM_OPTIMIZER_SCREENING_LIMIT;
 	const screen = (limit: number): number[][] =>
-		selectTopCandidatesBySurrogate(
+		selectTopPercentCandidatesBySurrogate(
 			soloTable,
 			limit,
-			QUICK_SIM_OPTIMIZER_TOTAL_UNITS,
-			QUICK_SIM_OPTIMIZER_MAX_UNITS,
+			session.fixedPercents,
+			QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT,
+			QUICK_SIM_OPTIMIZER_STEP_PERCENT,
+			QUICK_SIM_MAX_USAGE_PERCENT,
 			session.exclusiveGroups,
 		);
 	let screened = screen(screeningLimit);
@@ -764,7 +780,7 @@ async function runScreeningAndRacing(
 	const firstTrials = trialStages[0];
 
 	let pool = await session.ensureTrials(
-		screened.map((units) => session.getRecord(units)),
+		screened.map((percents) => session.getRecord(percents)),
 		firstTrials,
 		"racing",
 		ranges[0],
@@ -775,14 +791,16 @@ async function runScreeningAndRacing(
 		screeningLimit <
 			QUICK_SIM_OPTIMIZER_SCREENING_LIMIT * SCREENING_LIMIT_MAX_MULTIPLIER
 	) {
-		const previousKeys = new Set(screened.map((units) => unitsKey(units)));
+		const previousKeys = new Set(
+			screened.map((percents) => percentsKey(percents)),
+		);
 		screeningLimit *= 2;
 		screened = screen(screeningLimit);
 		const additional = screened.filter(
-			(units) => !previousKeys.has(unitsKey(units)),
+			(percents) => !previousKeys.has(percentsKey(percents)),
 		);
 		const evaluated = await session.ensureTrials(
-			additional.map((units) => session.getRecord(units)),
+			additional.map((percents) => session.getRecord(percents)),
 			firstTrials,
 			"racing",
 			ranges[0],
@@ -818,11 +836,13 @@ async function runLocalSearch(
 	let current = start;
 	for (let iteration = 0; iteration < maxIterations; iteration++) {
 		const range = iterationRanges[iteration];
-		const neighbors = generateNeighborUnits(
-			current.units,
-			QUICK_SIM_OPTIMIZER_MAX_UNITS,
+		const neighbors = generateNeighborPercents(
+			current.percents,
+			session.fixedPercents,
+			QUICK_SIM_OPTIMIZER_STEP_PERCENT,
+			QUICK_SIM_MAX_USAGE_PERCENT,
 			session.exclusiveGroups,
-		).map((units) => session.getRecord(units));
+		).map((percents) => session.getRecord(percents));
 		const evaluated = await session.ensureTrials(
 			neighbors,
 			neighborTrials,

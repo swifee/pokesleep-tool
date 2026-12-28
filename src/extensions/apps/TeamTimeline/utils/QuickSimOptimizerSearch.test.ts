@@ -623,4 +623,46 @@ describe("runQuickSimOptimization", () => {
 			);
 		}
 	});
+
+	it("keeps fixed members locked (including non-20% values) and skips their solo evaluations", async () => {
+		const evaluator = new FakeEvaluator();
+		// 6匹中、メンバー0を 35% 固定、メンバー5を 100% 固定 → 残り 365% を自由4匹で探索する
+		const membersWithFixed: QuickSimOptimizerMember[] = MEMBERS.map(
+			(member, index) => {
+				if (index === 0) {
+					return { ...member, fixedUsagePercent: 35 };
+				}
+				if (index === 5) {
+					return { ...member, fixedUsagePercent: 100 };
+				}
+				return member;
+			},
+		);
+		const result = await runQuickSimOptimization({
+			members: membersWithFixed,
+			currentPercents: [35, 100, 100, 100, 65, 100],
+			evaluator,
+			options: { excludeSleepSwaps: false },
+			baseSeed: 321,
+		});
+
+		expect(result.entries.length).toBeGreaterThan(0);
+		for (const entry of result.entries) {
+			expect(entry.percents[0]).toBe(35);
+			expect(entry.percents[5]).toBe(100);
+			expect(entry.percents.reduce((sum, p) => sum + p, 0)).toBe(
+				QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT,
+			);
+		}
+		// 単体評価は自由メンバー (index 1..4 の4匹 × 5段階 = 20候補) のみ実行される
+		const soloCalls = evaluator.calls.filter(
+			(call) => call.options.disableCooking,
+		);
+		const soloCandidates = soloCalls.flatMap((call) => call.candidates);
+		expect(soloCandidates).toHaveLength(4 * 5);
+		for (const candidate of soloCandidates) {
+			expect(candidate[0]).toBe(0);
+			expect(candidate[5]).toBe(0);
+		}
+	});
 });

@@ -22,7 +22,7 @@ export const QUICK_SIM_OPTIMIZER_TOTAL_UNITS =
 /** 最適化できるメンバー数の下限（5 匹以下は全員 100% で自明） */
 export const QUICK_SIM_OPTIMIZER_MIN_MEMBERS = 6;
 /** 最適化できるメンバー数の上限 */
-export const QUICK_SIM_OPTIMIZER_MAX_MEMBERS = 12;
+export const QUICK_SIM_OPTIMIZER_MAX_MEMBERS = 16;
 
 /** 単体 EP 表（絞り込み用）の試行数 */
 export const QUICK_SIM_OPTIMIZER_SOLO_TRIALS = 16;
@@ -156,6 +156,8 @@ export const DEFAULT_QUICK_SIM_OPTIMIZER_OPTIONS: QuickSimOptimizerOptions = {
 export interface QuickSimOptimizerMember {
 	pokemonId: number;
 	usageMode: QuickSimUsageMode;
+	/** 固定された起用率（%）。指定したメンバーは探索中この値から動かさない */
+	fixedUsagePercent?: number;
 }
 
 /** 候補: メンバー順の起用率（%） */
