@@ -92,6 +92,8 @@ export interface QuickSimMember {
 	usagePercent: number;
 	/** 起用方法 */
 	usageMode: QuickSimUsageMode;
+	/** 起用率の最適化で、この起用率に固定するか */
+	usageLocked?: boolean;
 }
 
 /**

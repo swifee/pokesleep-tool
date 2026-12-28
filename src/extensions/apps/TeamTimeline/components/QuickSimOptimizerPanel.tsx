@@ -1,4 +1,5 @@
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import {
 	Box,
 	Button,
@@ -29,7 +30,6 @@ import type { CookingSimulationSettings } from "../types/CookingTypes";
 import {
 	DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE,
 	DEFAULT_QUICK_SIM_OPTIMIZER_TARGET,
-	isQuickSimOptimizerMemberCountSupported,
 	isQuickSimOptimizerObjective,
 	isQuickSimOptimizerTarget,
 	optimizerTargetIncludesIngredients,
@@ -62,6 +62,7 @@ import {
 import type { TimelineBonusSettings } from "../types/TimelineBonusSettingsTypes";
 import type { SimulationConfig, TimeSlot } from "../types/TimeSlotTypes";
 import { buildIngredientSearchSpace } from "../utils/QuickSimIngredientCandidates";
+import { validateQuickSimOptimizerUsageConstraints } from "../utils/QuickSimOptimizerCandidates";
 import {
 	isQuickSimOptimizerAbortError,
 	runQuickSimOptimization,
@@ -72,10 +73,14 @@ import {
 	saveQuickSimIngredientSearchSettings,
 	saveQuickSimOptimizerObjective,
 } from "../utils/QuickSimOptimizerStorage";
+import { clampQuickSimUsagePercent } from "../utils/QuickSimScheduler";
 import { getPokemonResearchBonusFlags } from "../utils/ResearchRewardCalculator";
 import { buildSpecialPokemonExclusiveGroups } from "../utils/SpecialPokemonUtils";
 import { buildStrengthParameterFromTimelineBonusSettings } from "../utils/TimelineBonusSettingsBridge";
-import { NUMERIC_TEXT_FIELD_SX } from "./CookingSettingsStyles";
+import {
+	LOCK_ICON_ON_COLOR,
+	NUMERIC_TEXT_FIELD_SX,
+} from "./CookingSettingsStyles";
 import DraftNumberField from "./DraftNumberField";
 import IngredientMaxEditor from "./IngredientMaxEditor";
 
@@ -415,10 +420,40 @@ export default function QuickSimOptimizerPanel({
 				return [];
 			}
 			seen.add(member.pokemonId);
-			return [{ pokemonId: member.pokemonId, usageMode: member.usageMode }];
+			return [
+				{
+					pokemonId: member.pokemonId,
+					usageMode: member.usageMode,
+					...(member.usageLocked === true
+						? {
+								fixedUsagePercent: clampQuickSimUsagePercent(
+									member.usagePercent,
+								),
+							}
+						: {}),
+				},
+			];
 		});
 	}, [members, box]);
 	const memberCount = optimizerMembers.length;
+	const lockedSummary = useMemo(() => {
+		let count = 0;
+		let totalPercent = 0;
+		for (const member of optimizerMembers) {
+			if (member.fixedUsagePercent !== undefined) {
+				count += 1;
+				totalPercent += member.fixedUsagePercent;
+			}
+		}
+		return {
+			count,
+			totalPercent,
+			remainingPercent: Math.max(
+				0,
+				QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT - totalPercent,
+			),
+		};
+	}, [optimizerMembers]);
 	// とくべつなポケモン（伝説・幻）は同時に 1 体まで（ラティアス＋ラティオスは可）
 	const exclusiveGroups = useMemo(
 		() =>
@@ -468,18 +503,54 @@ export default function QuickSimOptimizerPanel({
 				"時間帯設定に「就寝」と「起床」を設定してください。",
 			);
 		}
-		if (
-			includesUsage &&
-			!isQuickSimOptimizerMemberCountSupported(memberCount)
-		) {
-			return t(
-				"TeamTimeline.quick optimizer member count",
-				"最適化はメンバーが{{min}}〜{{max}}匹のときに使えます。",
-				{
-					min: QUICK_SIM_OPTIMIZER_MIN_MEMBERS,
-					max: QUICK_SIM_OPTIMIZER_MAX_MEMBERS,
-				},
+		if (includesUsage) {
+			const usageError = validateQuickSimOptimizerUsageConstraints(
+				optimizerMembers,
+				exclusiveGroups,
 			);
+			if (usageError === "memberCount") {
+				return t(
+					"TeamTimeline.quick optimizer member count",
+					"最適化はメンバーが{{min}}〜{{max}}匹のときに使えます。",
+					{
+						min: QUICK_SIM_OPTIMIZER_MIN_MEMBERS,
+						max: QUICK_SIM_OPTIMIZER_MAX_MEMBERS,
+					},
+				);
+			}
+			if (usageError === "fixedUsageExceeded") {
+				return t(
+					"TeamTimeline.quick optimizer fixed usage exceeded",
+					"固定したメンバーの起用率合計が{{limit}}%を超えています。",
+					{ limit: QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT },
+				);
+			}
+			if (usageError === "fixedExclusiveExceeded") {
+				return t(
+					"TeamTimeline.quick optimizer fixed exclusive exceeded",
+					"固定したとくべつなポケモンの起用率合計が{{max}}%を超えています。",
+					{ max: QUICK_SIM_MAX_USAGE_PERCENT },
+				);
+			}
+			if (usageError === "noRemainingUsage") {
+				return t(
+					"TeamTimeline.quick optimizer no remaining usage",
+					"固定していないメンバーに配分する起用率の余地がありません。",
+				);
+			}
+			if (usageError === "insufficientFreeCapacity") {
+				return t(
+					"TeamTimeline.quick optimizer insufficient free capacity",
+					"固定していないメンバーだけでは合計{{limit}}%に届きません。",
+					{ limit: QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT },
+				);
+			}
+			if (usageError === "trivialAllocation") {
+				return t(
+					"TeamTimeline.quick optimizer trivial allocation",
+					"固定していないメンバーの起用率が1通りに決まるため、探索できません。",
+				);
+			}
 		}
 		if (!includesUsage && memberCount === 0) {
 			return t(
@@ -515,6 +586,8 @@ export default function QuickSimOptimizerPanel({
 		hasSleepSlot,
 		includesUsage,
 		includesIngredients,
+		optimizerMembers,
+		exclusiveGroups,
 		memberCount,
 		cookingSettings.enabled,
 		ingredientSettings.totalCount,
@@ -1149,6 +1222,32 @@ export default function QuickSimOptimizerPanel({
 			>
 				{renderNote()}
 			</Typography>
+			{includesUsage && lockedSummary.count > 0 && (
+				<Typography
+					variant="caption"
+					sx={{
+						...NOTE_SX,
+						display: "flex",
+						alignItems: "center",
+						gap: "2px",
+						mt: "4px",
+					}}
+					data-testid="quick-sim-optimizer-locked-summary"
+				>
+					<LockOutlinedIcon
+						sx={{ fontSize: "13px", color: LOCK_ICON_ON_COLOR }}
+					/>
+					{t(
+						"TeamTimeline.quick optimizer locked summary",
+						"起用率固定中: {{count}}匹（合計 {{fixed}}%・残り {{remaining}}% を探索）",
+						{
+							count: lockedSummary.count,
+							fixed: lockedSummary.totalPercent,
+							remaining: lockedSummary.remainingPercent,
+						},
+					)}
+				</Typography>
+			)}
 			{includesIngredients && renderIngredientSettings()}
 			{disabledReason !== null && (
 				<Typography
@@ -1221,22 +1320,56 @@ export default function QuickSimOptimizerPanel({
 									{resultShowsUsage &&
 										result.value.members.map((member) => {
 											const item = box.getById(member.pokemonId);
+											const baseTitle = item?.filledNickname(t);
+											const isFixed = member.fixedUsagePercent !== undefined;
+											const title =
+												baseTitle && isFixed
+													? `${baseTitle} (${t(
+															"TeamTimeline.quick optimizer header fixed",
+															"固定: {{percent}}%",
+															{ percent: member.fixedUsagePercent },
+														)})`
+													: baseTitle;
 											return (
 												<th
 													key={member.pokemonId}
 													style={USAGE_CELL_SX}
-													title={item?.filledNickname(t)}
+													title={title}
 													data-testid={`quick-sim-optimizer-header-${member.pokemonId}`}
 												>
-													{item ? (
-														<PokemonIcon
-															idForm={item.iv.idForm}
-															shiny={item.iv.shiny}
-															size={HEADER_ICON_SIZE_PX}
-														/>
-													) : (
-														member.pokemonId
-													)}
+													<Box
+														component="span"
+														sx={{
+															position: "relative",
+															display: "inline-flex",
+															alignItems: "center",
+															justifyContent: "center",
+														}}
+													>
+														{item ? (
+															<PokemonIcon
+																idForm={item.iv.idForm}
+																shiny={item.iv.shiny}
+																size={HEADER_ICON_SIZE_PX}
+															/>
+														) : (
+															member.pokemonId
+														)}
+														{isFixed && (
+															<LockOutlinedIcon
+																data-testid={`quick-sim-optimizer-header-lock-${member.pokemonId}`}
+																sx={{
+																	position: "absolute",
+																	right: "-3px",
+																	bottom: "-2px",
+																	fontSize: "11px",
+																	color: LOCK_ICON_ON_COLOR,
+																	backgroundColor: "#fff",
+																	borderRadius: "50%",
+																}}
+															/>
+														)}
+													</Box>
 												</th>
 											);
 										})}

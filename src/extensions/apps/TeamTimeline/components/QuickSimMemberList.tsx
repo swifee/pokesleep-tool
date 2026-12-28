@@ -1,6 +1,7 @@
 import AddIcon from "@mui/icons-material/Add";
 import CloseIcon from "@mui/icons-material/Close";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import {
 	Box,
 	Button,
@@ -36,6 +37,9 @@ import {
 	usagePercentToMinutes,
 } from "../utils/QuickSimScheduler";
 import {
+	LOCK_ICON_OFF_COLOR,
+	LOCK_ICON_ON_COLOR,
+	LOCK_TOGGLE_BUTTON_SX,
 	NUMERIC_TEXT_FIELD_SX,
 	STEP_BUTTON_SX,
 	STEP_BUTTON_SYMBOL_SX,
@@ -103,6 +107,15 @@ const USAGE_MODE_MENU_ITEM_SX = {
 	py: "4px",
 };
 const REMOVE_BUTTON_SX = { p: "2px", mr: "-6px" };
+/** メンバー行の起用率固定ボタン（初期食材ロックと同じ見た目でコンパクトに収める） */
+const MEMBER_LOCK_BUTTON_SX = {
+	...LOCK_TOGGLE_BUTTON_SX,
+	minWidth: "1.35rem",
+	width: "1.35rem",
+	height: "1.35rem",
+	ml: "2px",
+	flexShrink: 0,
+};
 
 const HiddenSelectIcon = (): null => null;
 
@@ -293,6 +306,24 @@ const QuickSimMemberList = React.memo(
 		const handleRemove = useCallback(
 			(pokemonId: number) => {
 				onChange(members.filter((member) => member.pokemonId !== pokemonId));
+			},
+			[members, onChange],
+		);
+
+		const handleToggleUsageLock = useCallback(
+			(pokemonId: number) => {
+				onChange(
+					members.map((member) => {
+						if (member.pokemonId !== pokemonId) {
+							return member;
+						}
+						if (member.usageLocked) {
+							const { usageLocked: _, ...rest } = member;
+							return rest;
+						}
+						return { ...member, usageLocked: true };
+					}),
+				);
 			},
 			[members, onChange],
 		);
@@ -545,6 +576,44 @@ const QuickSimMemberList = React.memo(
 												</Box>
 											</Box>
 										</Button>
+										<Button
+											variant="text"
+											size="small"
+											disableElevation
+											sx={{
+												...MEMBER_LOCK_BUTTON_SX,
+												color: member.usageLocked
+													? LOCK_ICON_ON_COLOR
+													: LOCK_ICON_OFF_COLOR,
+											}}
+											onClick={() => handleToggleUsageLock(member.pokemonId)}
+											aria-pressed={member.usageLocked === true}
+											title={
+												member.usageLocked
+													? t(
+															"TeamTimeline.quick unlock usage",
+															"最適化の起用率固定を解除",
+														)
+													: t(
+															"TeamTimeline.quick lock usage",
+															"最適化でこの起用率を固定",
+														)
+											}
+											aria-label={
+												member.usageLocked
+													? t(
+															"TeamTimeline.quick unlock usage",
+															"最適化の起用率固定を解除",
+														)
+													: t(
+															"TeamTimeline.quick lock usage",
+															"最適化でこの起用率を固定",
+														)
+											}
+											data-testid={`quick-sim-member-lock-${member.pokemonId}`}
+										>
+											<LockOutlinedIcon sx={{ fontSize: "1rem" }} />
+										</Button>
 									</Box>
 									<IconButton
 										size="small"
@@ -608,6 +677,10 @@ const QuickSimMemberList = React.memo(
 								"TeamTimeline.quick usage mode note",
 								"起用方法（1〜99%のとき）: 均等=毎日同じ時間を空き枠に配置 / 前半=期間の先頭から連続 / 後半=期間の末尾まで連続 / 睡眠=就寝中を優先 / 日中=起床後を優先 / 前半・睡眠など=期間の前半・後半と睡眠・日中の組み合わせを優先 / 残り=他のメンバーを全員配置した後の空きに入れる。前半・後半・前半睡眠・前半日中・後半睡眠・後半日中・睡眠・日中の順に先に配置し、均等はその後の空きに、残りは最後に入れます。前半・後半と睡眠・日中の組み合わせは、希望の半分の希望の時間帯を最優先し、足りなければもう一方の半分の同じ時間帯へ回ります。",
 							),
+							t(
+								"TeamTimeline.quick usage lock help",
+								"鍵アイコンをONにしたメンバーは、起用率の最適化で現在の起用率に固定したまま探索します。",
+							),
 						].join("\n")}
 						ariaLabel={t(
 							"TeamTimeline.quick usage help label",
@@ -615,6 +688,27 @@ const QuickSimMemberList = React.memo(
 						)}
 					/>
 				</Box>
+				{members.length > 0 && (
+					<Typography
+						variant="caption"
+						sx={{
+							display: "inline-flex",
+							alignItems: "center",
+							gap: "2px",
+							color: "#666",
+							mt: "2px",
+						}}
+						data-testid="quick-sim-usage-lock-note"
+					>
+						<LockOutlinedIcon
+							sx={{ fontSize: "14px", color: LOCK_ICON_ON_COLOR }}
+						/>
+						{t(
+							"TeamTimeline.quick usage lock note",
+							"：最適化で起用率を固定する",
+						)}
+					</Typography>
+				)}
 			</Box>
 		);
 	},

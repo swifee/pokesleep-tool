@@ -845,8 +845,9 @@ describe("QuickSimTab", () => {
 		});
 	});
 
-	it("shows the sleep swap notice when the usage cannot be met while asleep", () => {
-		// Six members above the awake time cannot all get a full night in five slots.
+	it("avoids sleep swaps even when six members exceed the awake time", () => {
+		// Six members above the awake time cannot all get a full night in five slots,
+		// so the scheduler keeps sleep intact and leaves the sixth member slightly short.
 		const items = Array.from({ length: 6 }, (_, index) =>
 			createItem("Pikachu", 100 + index),
 		);
@@ -863,7 +864,8 @@ describe("QuickSimTab", () => {
 
 		renderTab({ userBox: box, runtimeBox: box });
 
-		expect(screen.getByTestId("quick-sim-sleep-swap-notice")).toBeDefined();
+		expect(screen.queryByTestId("quick-sim-sleep-swap-notice")).toBeNull();
+		expect(screen.getByTestId("quick-sim-unmet-notice")).toBeDefined();
 		expect(
 			screen.getByTestId("run-button").getAttribute("data-team-empty"),
 		).toBe("false");

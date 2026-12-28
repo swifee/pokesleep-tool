@@ -25,6 +25,8 @@ interface SerializedQuickSimMember {
 	usagePercent: number;
 	/** 起用方法。省略時は均等（旧形式との互換） */
 	usageMode?: QuickSimUsageMode;
+	/** 起用率の最適化で固定するか。省略時は false */
+	usageLocked?: boolean;
 }
 
 interface SerializedQuickSimSettings {
@@ -49,6 +51,7 @@ export function saveQuickSimSettingsToStorage(
 			serialized: item.serialize(),
 			usagePercent: clampQuickSimUsagePercent(member.usagePercent),
 			usageMode: member.usageMode,
+			...(member.usageLocked === true ? { usageLocked: true } : {}),
 		});
 	}
 	const payload: SerializedQuickSimSettings = { members };
@@ -105,6 +108,7 @@ export function loadQuickSimSettingsFromStorage(
 				usageMode: isQuickSimUsageMode(rawMember.usageMode)
 					? rawMember.usageMode
 					: DEFAULT_QUICK_SIM_USAGE_MODE,
+				...(rawMember.usageLocked === true ? { usageLocked: true } : {}),
 			});
 		});
 		return { members };
