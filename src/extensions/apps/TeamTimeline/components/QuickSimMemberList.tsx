@@ -592,22 +592,22 @@ const QuickSimMemberList = React.memo(
 												member.usageLocked
 													? t(
 															"TeamTimeline.quick unlock usage",
-															"最適化の起用率固定を解除",
+															"最適化の下限固定を解除",
 														)
 													: t(
 															"TeamTimeline.quick lock usage",
-															"最適化でこの起用率を固定",
+															"最適化でこの起用率以上に固定",
 														)
 											}
 											aria-label={
 												member.usageLocked
 													? t(
 															"TeamTimeline.quick unlock usage",
-															"最適化の起用率固定を解除",
+															"最適化の下限固定を解除",
 														)
 													: t(
 															"TeamTimeline.quick lock usage",
-															"最適化でこの起用率を固定",
+															"最適化でこの起用率以上に固定",
 														)
 											}
 											data-testid={`quick-sim-member-lock-${member.pokemonId}`}
@@ -679,7 +679,7 @@ const QuickSimMemberList = React.memo(
 							),
 							t(
 								"TeamTimeline.quick usage lock help",
-								"鍵アイコンをONにしたメンバーは、起用率の最適化で現在の起用率に固定したまま探索します。",
+								"鍵アイコンをONにしたメンバーは、起用率の最適化で現在の起用率以上になるよう下限固定して探索します。",
 							),
 						].join("\n")}
 						ariaLabel={t(
@@ -705,7 +705,7 @@ const QuickSimMemberList = React.memo(
 						/>
 						{t(
 							"TeamTimeline.quick usage lock note",
-							"：最適化で起用率を固定する",
+							"：最適化でこの起用率以上にする",
 						)}
 					</Typography>
 				)}

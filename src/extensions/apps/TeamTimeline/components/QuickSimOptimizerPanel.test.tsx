@@ -285,21 +285,21 @@ describe("QuickSimOptimizerPanel", () => {
 		).toContain("6〜16匹");
 	});
 
-	it("passes fixedUsagePercent for locked members, shows lock summary/header, and marks stale on lock changes", async () => {
+	it("passes minUsagePercent for locked members, shows lock summary/header, and marks stale on lock changes", async () => {
 		const lockedMembers: QuickSimMember[] = createMembers(6).map(
 			(member, index) =>
 				index === 0
-					? { ...member, usagePercent: 35, usageLocked: true }
+					? { ...member, usagePercent: 40, usageLocked: true }
 					: member,
 		);
 		const result = createResult(6);
-		result.members[0] = { ...result.members[0], fixedUsagePercent: 35 };
+		result.members[0] = { ...result.members[0], minUsagePercent: 40 };
 		runOptimizationMock.mockResolvedValue(result);
 
 		const { rerender, props } = renderPanel(6, { members: lockedMembers });
 		expect(
 			screen.getByTestId("quick-sim-optimizer-locked-summary").textContent,
-		).toContain("1匹（合計 35%・残り 465% を探索）");
+		).toContain("1匹（最低合計 40%・残り 460% を配分）");
 
 		fireEvent.click(screen.getByTestId("quick-sim-optimizer-run"));
 		await waitFor(() => {
@@ -307,8 +307,8 @@ describe("QuickSimOptimizerPanel", () => {
 		});
 		const input = runOptimizationMock.mock
 			.calls[0][0] as QuickSimOptimizationInput;
-		expect(input.members[0].fixedUsagePercent).toBe(35);
-		expect(input.members[1].fixedUsagePercent).toBeUndefined();
+		expect(input.members[0].minUsagePercent).toBe(40);
+		expect(input.members[1].minUsagePercent).toBeUndefined();
 		expect(
 			screen.queryByTestId("quick-sim-optimizer-header-lock-1"),
 		).not.toBeNull();
@@ -327,12 +327,12 @@ describe("QuickSimOptimizerPanel", () => {
 		);
 		expect(screen.queryByTestId("quick-sim-optimizer-stale-notice")).toBeNull();
 
-		// 固定メンバーの起用率変更では古くなる
+		// 下限固定メンバーの起用率変更では古くなる
 		rerender(
 			<QuickSimOptimizerPanel
 				{...props}
 				members={lockedMembers.map((member, index) =>
-					index === 0 ? { ...member, usagePercent: 50 } : member,
+					index === 0 ? { ...member, usagePercent: 60 } : member,
 				)}
 			/>,
 		);
@@ -341,7 +341,7 @@ describe("QuickSimOptimizerPanel", () => {
 		).not.toBeNull();
 	});
 
-	it("disables optimization with a clear reason when fixed usages leave no valid search space", () => {
+	it("disables optimization with a clear reason when locked minimums leave no valid search space", () => {
 		const membersExceeding: QuickSimMember[] = createMembers(6).map(
 			(member) => ({
 				...member,
@@ -355,14 +355,14 @@ describe("QuickSimOptimizerPanel", () => {
 			screen.getByTestId("quick-sim-optimizer-disabled-reason").textContent,
 		).toContain("500%を超えています");
 
-		const membersZeroFixed = createMembers(6).map((member, index) =>
-			index === 0 ? { ...member, usagePercent: 0, usageLocked: true } : member,
+		const membersFullFixed = createMembers(6).map((member, index) =>
+			index < 5 ? { ...member, usagePercent: 100, usageLocked: true } : member,
 		);
-		rerender(<QuickSimOptimizerPanel {...props} members={membersZeroFixed} />);
+		rerender(<QuickSimOptimizerPanel {...props} members={membersFullFixed} />);
 		expect(isDisabled("quick-sim-optimizer-run")).toBe(true);
 		expect(
 			screen.getByTestId("quick-sim-optimizer-disabled-reason").textContent,
-		).toContain("1通りに決まる");
+		).toContain("探索する余地がありません");
 	});
 
 	it("disables the run button without a sleep slot", () => {

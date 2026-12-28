@@ -156,8 +156,8 @@ export const DEFAULT_QUICK_SIM_OPTIMIZER_OPTIONS: QuickSimOptimizerOptions = {
 export interface QuickSimOptimizerMember {
 	pokemonId: number;
 	usageMode: QuickSimUsageMode;
-	/** 固定された起用率（%）。指定したメンバーは探索中この値から動かさない */
-	fixedUsagePercent?: number;
+	/** 下限として固定された起用率（%）。指定したメンバーは探索中この値以上（未満にしない）で選ばれる */
+	minUsagePercent?: number;
 }
 
 /** 候補: メンバー順の起用率（%） */
