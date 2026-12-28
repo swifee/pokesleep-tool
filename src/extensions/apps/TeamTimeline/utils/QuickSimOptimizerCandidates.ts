@@ -2,23 +2,23 @@
  * QuickSimOptimizerCandidates.ts
  * 起用率最適化の候補（メンバー順の単位数・起用率%）を扱う純粋関数。
  *
- * - 単位数 1 = 刻み（20%）。自由メンバーには 20% 刻みで合計 500% になるよう配分する。
- * - 一部メンバーの起用率が固定されている場合、残りの起用率を自由メンバーへ配分する。
- *   残り起用率が 20% の倍数でないときは、自由メンバーのうち 1 匹に端数（1〜19%）を
- *   割り当てて合計をちょうど 500% に保つ。
+ * - 単位数 1 = 刻み（20%）。合計 500% になるよう各メンバーへ配分する。
+ * - 一部メンバーに下限起用率（minPercents）が指定されている場合、各メンバーは
+ *   「minPercents[i] 以上・100% 以下」の範囲で選ばれる（未満にはしない）。
+ *   下限の合計を除いた残り起用率を 20% 刻みで上乗せ配分し、残り起用率が 20% の倍数でない
+ *   ときは、上乗せ余地のあるメンバーのうち 1 匹に端数（1〜19%）を加えて合計を 500% に保つ。
  * - 単体 EP 表（メンバーごと・単位数ごとの単独 EP）の和を代理スコアとして、
  *   残余最大スコアの上界（suffixBest）を使った最良優先探索（A*）で上位 K 件を厳密に取り出す。
  *   16 体でも実用的な時間で終わるよう、排他グループ所属メンバーを先頭に、その他をスコア降順に
  *   並べて探索する。
- * - 局所探索の近傍は「自由メンバー間の 1 刻み移動」「2 匹の起用率入れ替え」
- *   「端数持ちメンバーからの端数移動」。
+ * - 局所探索の近傍は「下限を守った 1 刻み移動」「下限を守った 2 匹の起用率入れ替え」
+ *   「下限超過分の端数移動」。
  * - 同時に編成できないメンバーの組（とくべつなポケモン）は、組の合計起用率が
  *   1 匹分（100%）を超える候補を生成しない。
  */
 
 import {
 	isQuickSimOptimizerMemberCountSupported,
-	QUICK_SIM_OPTIMIZER_MAX_MEMBERS,
 	QUICK_SIM_OPTIMIZER_MAX_UNITS,
 	QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 	QUICK_SIM_OPTIMIZER_TOTAL_UNITS,
@@ -43,9 +43,7 @@ export type QuickSimOptimizerUsageConstraintError =
 	| "memberCount"
 	| "fixedUsageExceeded"
 	| "fixedExclusiveExceeded"
-	| "noRemainingUsage"
-	| "insufficientFreeCapacity"
-	| "trivialAllocation";
+	| "noRemainingUsage";
 
 export function unitsToPercents(units: QuickSimOptimizerUnits): number[] {
 	return units.map((unit) => unit * QUICK_SIM_OPTIMIZER_STEP_PERCENT);
@@ -102,7 +100,7 @@ export function isPercentsWithinExclusiveGroups(
 }
 
 /**
- * 起用率の最適化を実行できる条件（メンバー数・固定起用率の整合性・探索余地）を検証する。
+ * 起用率の最適化を実行できる条件（メンバー数・下限固定の整合性・探索余地）を検証する。
  * 問題なければ null を返す。
  */
 export function validateQuickSimOptimizerUsageConstraints(
@@ -110,67 +108,53 @@ export function validateQuickSimOptimizerUsageConstraints(
 	exclusiveGroups: QuickSimOptimizerExclusiveGroups = [],
 ): QuickSimOptimizerUsageConstraintError | null {
 	const memberCount = members.length;
-	if (memberCount > QUICK_SIM_OPTIMIZER_MAX_MEMBERS) {
+	if (!isQuickSimOptimizerMemberCountSupported(memberCount)) {
 		return "memberCount";
 	}
-	const fixedPercents = members.map((member) =>
-		member.fixedUsagePercent === undefined
-			? null
-			: clampQuickSimUsagePercent(member.fixedUsagePercent),
+	const minPercents = members.map((member) =>
+		member.minUsagePercent === undefined
+			? 0
+			: clampQuickSimUsagePercent(member.minUsagePercent),
 	);
-	let lockedCount = 0;
-	let fixedTotal = 0;
-	for (const fixed of fixedPercents) {
-		if (fixed !== null) {
-			lockedCount += 1;
-			fixedTotal += fixed;
-		}
+	let minTotal = 0;
+	for (const minPercent of minPercents) {
+		minTotal += minPercent;
 	}
-	if (lockedCount === 0) {
-		return isQuickSimOptimizerMemberCountSupported(memberCount)
-			? null
-			: "memberCount";
-	}
-	if (fixedTotal > QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT) {
+	if (minTotal > QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT) {
 		return "fixedUsageExceeded";
 	}
 	for (const group of exclusiveGroups) {
-		let groupFixed = 0;
+		let groupMin = 0;
 		for (const memberIndex of group) {
-			groupFixed += fixedPercents[memberIndex] ?? 0;
+			groupMin += minPercents[memberIndex] ?? 0;
 		}
-		if (groupFixed > QUICK_SIM_MAX_USAGE_PERCENT) {
+		if (groupMin > QUICK_SIM_MAX_USAGE_PERCENT) {
 			return "fixedExclusiveExceeded";
 		}
 	}
-	const freeCount = memberCount - lockedCount;
-	const remainingPercent = QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT - fixedTotal;
-	if (remainingPercent <= 0 || freeCount === 0) {
+	if (minTotal >= QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT) {
 		return "noRemainingUsage";
-	}
-	const maxFreeCapacity = freeCount * QUICK_SIM_MAX_USAGE_PERCENT;
-	if (maxFreeCapacity < remainingPercent) {
-		return "insufficientFreeCapacity";
-	}
-	if (maxFreeCapacity === remainingPercent) {
-		return "trivialAllocation";
 	}
 	return null;
 }
 
 /** 単体 EP 表の線形補間（刻みの途中の起用率に対する代理スコア） */
-function interpolatedSoloScore(
+function interpolatedSoloScoreForPercent(
 	soloRow: readonly number[],
-	units: number,
-	remainderPercent: number,
+	percent: number,
 	stepPercent: number,
 ): number {
+	if (percent <= 0 || stepPercent <= 0) {
+		return 0;
+	}
+	const units = Math.floor(percent / stepPercent);
+	const remainder = percent - units * stepPercent;
 	const base = soloRow[units] ?? 0;
-	if (remainderPercent <= 0 || stepPercent <= 0) {
+	if (remainder <= 0) {
 		return base;
 	}
 	const next = soloRow[units + 1] ?? base;
-	return base + ((next - base) * remainderPercent) / stepPercent;
+	return base + ((next - base) * remainder) / stepPercent;
 }
 
 /** 代理スコア: 単体 EP の和（単位数配列向け） */
@@ -193,17 +177,22 @@ export function surrogateScoreForPercents(
 ): number {
 	let score = 0;
 	for (let index = 0; index < percents.length; index++) {
-		const percent = percents[index] ?? 0;
-		const units = Math.floor(percent / stepPercent);
-		const remainder = percent - units * stepPercent;
-		score += interpolatedSoloScore(
+		score += interpolatedSoloScoreForPercent(
 			soloTable[index] ?? [],
-			units,
-			remainder,
+			percents[index] ?? 0,
 			stepPercent,
 		);
 	}
 	return score;
+}
+
+interface VariableMemberSpec {
+	memberIndex: number;
+	minPercent: number;
+	headroom: number;
+	maxAddUnits: number;
+	maxRemAddUnits: number;
+	soloRow: readonly number[];
 }
 
 interface SearchNode {
@@ -212,7 +201,7 @@ interface SearchNode {
 	needRemainder: number;
 	score: number;
 	bound: number;
-	assignedPercent: number;
+	assignedAddPercent: number;
 	parent: SearchNode | null;
 	groupUsed: number[] | null;
 }
@@ -290,40 +279,37 @@ class MaxBoundHeap {
 }
 
 /**
- * 自由メンバー pos 以降で残り remainingUnits 単位（と端数 needRemainder）を
+ * 可変メンバー pos 以降で残り remainingUnits 単位（と端数 needRemainder）を
  * 使い切るときの代理スコアの最大値。到達できない状態は -Infinity。
  */
-function buildFreeSuffixBest(
-	orderedSoloRows: readonly (readonly number[])[],
+function buildVariableSuffixBest(
+	specs: readonly VariableMemberSpec[],
 	baseUnits: number,
-	maxUnits: number,
 	remainderPercent: number,
 	stepPercent: number,
-	maxPercent: number,
 ): number[][][] {
-	const freeCount = orderedSoloRows.length;
+	const count = specs.length;
 	const remStates = remainderPercent > 0 ? 2 : 1;
-	const suffixBest: number[][][] = Array.from({ length: freeCount + 1 }, () =>
+	const suffixBest: number[][][] = Array.from({ length: count + 1 }, () =>
 		Array.from({ length: baseUnits + 1 }, () =>
 			Array.from({ length: remStates }, () => Number.NEGATIVE_INFINITY),
 		),
 	);
-	suffixBest[freeCount][0][0] = 0;
-	const maxRemainderUnits = Math.min(
-		maxUnits,
-		Math.floor((maxPercent - remainderPercent) / stepPercent),
-	);
-	for (let pos = freeCount - 1; pos >= 0; pos--) {
-		const soloRow = orderedSoloRows[pos];
+	suffixBest[count][0][0] = 0;
+	for (let pos = count - 1; pos >= 0; pos--) {
+		const spec = specs[pos];
 		for (let remaining = 0; remaining <= baseUnits; remaining++) {
-			const unitLimit = Math.min(maxUnits, remaining);
+			const unitLimit = Math.min(spec.maxAddUnits, remaining);
 			let bestNoRem = Number.NEGATIVE_INFINITY;
-			for (let units = 0; units <= unitLimit; units++) {
-				const rest = suffixBest[pos + 1][remaining - units][0];
+			for (let addUnits = 0; addUnits <= unitLimit; addUnits++) {
+				const rest = suffixBest[pos + 1][remaining - addUnits][0];
 				if (rest === Number.NEGATIVE_INFINITY) {
 					continue;
 				}
-				const value = rest + (soloRow[units] ?? 0);
+				const percent = spec.minPercent + addUnits * stepPercent;
+				const value =
+					rest +
+					interpolatedSoloScoreForPercent(spec.soloRow, percent, stepPercent);
 				if (value > bestNoRem) {
 					bestNoRem = value;
 				}
@@ -333,33 +319,39 @@ function buildFreeSuffixBest(
 			if (remStates === 2) {
 				let bestWithRem = Number.NEGATIVE_INFINITY;
 				// このメンバーに端数を渡さない
-				for (let units = 0; units <= unitLimit; units++) {
-					const rest = suffixBest[pos + 1][remaining - units][1];
+				for (let addUnits = 0; addUnits <= unitLimit; addUnits++) {
+					const rest = suffixBest[pos + 1][remaining - addUnits][1];
 					if (rest === Number.NEGATIVE_INFINITY) {
 						continue;
 					}
-					const value = rest + (soloRow[units] ?? 0);
+					const percent = spec.minPercent + addUnits * stepPercent;
+					const value =
+						rest +
+						interpolatedSoloScoreForPercent(spec.soloRow, percent, stepPercent);
 					if (value > bestWithRem) {
 						bestWithRem = value;
 					}
 				}
-				// このメンバーに端数を渡す
-				const remUnitLimit = Math.min(maxRemainderUnits, remaining);
-				for (let units = 0; units <= remUnitLimit; units++) {
-					const rest = suffixBest[pos + 1][remaining - units][0];
-					if (rest === Number.NEGATIVE_INFINITY) {
-						continue;
-					}
-					const value =
-						rest +
-						interpolatedSoloScore(
-							soloRow,
-							units,
-							remainderPercent,
-							stepPercent,
-						);
-					if (value > bestWithRem) {
-						bestWithRem = value;
+				// このメンバーに端数を渡す（minPercent + addUnits * step + remainder <= maxPercent の範囲）
+				if (spec.maxRemAddUnits >= 0) {
+					const remUnitLimit = Math.min(spec.maxRemAddUnits, remaining);
+					for (let addUnits = 0; addUnits <= remUnitLimit; addUnits++) {
+						const rest = suffixBest[pos + 1][remaining - addUnits][0];
+						if (rest === Number.NEGATIVE_INFINITY) {
+							continue;
+						}
+						const percent =
+							spec.minPercent + addUnits * stepPercent + remainderPercent;
+						const value =
+							rest +
+							interpolatedSoloScoreForPercent(
+								spec.soloRow,
+								percent,
+								stepPercent,
+							);
+						if (value > bestWithRem) {
+							bestWithRem = value;
+						}
 					}
 				}
 				suffixBest[pos][remaining][1] = bestWithRem;
@@ -373,16 +365,17 @@ function buildFreeSuffixBest(
  * 代理スコア（単体 EP の和）が高い候補（メンバー順の起用率%）を上位 limit 件、
  * スコアの高い順に厳密に返す（A* 最良優先探索）。
  *
- * - fixedPercents[i] が数値のメンバーはその起用率に固定する。
- * - 残りの起用率を自由メンバーへ stepPercent 刻みで配分する。
- * - 残り起用率に stepPercent 未満の端数があるときは、自由メンバーのうち 1 匹に
+ * - minPercents[i] で各メンバーの起用率の下限（0〜maxPercent）を指定する。
+ *   各メンバーは minPercents[i] 以上 maxPercent 以下の範囲で選ばれる（未満にはしない）。
+ * - 下限合計を除いた残り起用率を、上乗せ余地のあるメンバーへ stepPercent 刻みで配分する。
+ * - 残り起用率に stepPercent 未満の端数があるときは、上乗せ余地のあるメンバーのうち 1 匹に
  *   その端数を加算して合計を totalPercent にぴったり合わせる。
  * - 同時に編成できない組（exclusiveGroups）の合計が maxPercent を超える候補は生成しない。
  */
 export function selectTopPercentCandidatesBySurrogate(
 	soloTable: QuickSimSoloTable,
 	limit: number,
-	fixedPercents: readonly (number | null)[],
+	minPercents: readonly number[],
 	totalPercent: number = QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT,
 	stepPercent: number = QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 	maxPercent: number = QUICK_SIM_MAX_USAGE_PERCENT,
@@ -392,63 +385,55 @@ export function selectTopPercentCandidatesBySurrogate(
 	if (
 		memberCount === 0 ||
 		limit <= 0 ||
-		fixedPercents.length !== memberCount ||
+		minPercents.length !== memberCount ||
 		stepPercent <= 0
 	) {
 		return [];
 	}
 
 	const basePercents: number[] = Array.from({ length: memberCount }, () => 0);
-	const freeMemberIndexes: number[] = [];
-	let fixedTotal = 0;
+	const variableIndexes: number[] = [];
+	let minTotal = 0;
 	for (let index = 0; index < memberCount; index++) {
-		const fixed = fixedPercents[index];
-		if (fixed !== null) {
-			if (fixed < 0 || fixed > maxPercent) {
-				return [];
-			}
-			basePercents[index] = fixed;
-			fixedTotal += fixed;
-		} else {
-			freeMemberIndexes.push(index);
+		const minPercent = minPercents[index] ?? 0;
+		if (minPercent < 0 || minPercent > maxPercent) {
+			return [];
+		}
+		basePercents[index] = minPercent;
+		minTotal += minPercent;
+		if (minPercent < maxPercent) {
+			variableIndexes.push(index);
 		}
 	}
 
-	const remainingPercent = totalPercent - fixedTotal;
+	const remainingPercent = totalPercent - minTotal;
 	if (remainingPercent < 0) {
 		return [];
 	}
 
-	// 排他グループごとに固定メンバーの使用分を除いた残余上限を求める
+	// 排他グループごとに下限の合計を差し引いた上乗せ上限を求める
 	const groupCaps: number[] = [];
 	for (const group of exclusiveGroups) {
-		let fixedInGroup = 0;
+		let minInGroup = 0;
 		for (const memberIndex of group) {
-			const fixed = fixedPercents[memberIndex];
-			if (fixed !== null) {
-				fixedInGroup += fixed;
-			}
+			minInGroup += basePercents[memberIndex] ?? 0;
 		}
-		if (fixedInGroup > maxPercent) {
+		if (minInGroup > maxPercent) {
 			return [];
 		}
-		groupCaps.push(maxPercent - fixedInGroup);
+		groupCaps.push(maxPercent - minInGroup);
 	}
 
-	if (freeMemberIndexes.length === 0) {
+	if (variableIndexes.length === 0) {
 		return remainingPercent === 0 ? [basePercents] : [];
 	}
 
-	const maxUnits = Math.floor(maxPercent / stepPercent);
 	const baseUnits = Math.floor(remainingPercent / stepPercent);
 	const remainderPercent = remainingPercent - baseUnits * stepPercent;
 	const hasRemainder = remainderPercent > 0;
-	const maxRemainderUnits = Math.min(
-		maxUnits,
-		Math.floor((maxPercent - remainderPercent) / stepPercent),
-	);
+	const maxUnits = Math.floor(maxPercent / stepPercent);
 
-	// 排他グループに属する自由メンバーを先頭に、その他は単体最大スコア降順に並べる
+	// 排他グループに属する可変メンバーを先頭に、その他は単体最大スコア降順に並べる
 	const groupCountByMember = new Map<number, number>();
 	exclusiveGroups.forEach((group) => {
 		for (const memberIndex of group) {
@@ -458,7 +443,7 @@ export function selectTopPercentCandidatesBySurrogate(
 			);
 		}
 	});
-	const orderedFreeIndexes = [...freeMemberIndexes].sort((left, right) => {
+	const orderedIndexes = [...variableIndexes].sort((left, right) => {
 		const leftGroups = groupCountByMember.get(left) ?? 0;
 		const rightGroups = groupCountByMember.get(right) ?? 0;
 		if (leftGroups !== rightGroups) {
@@ -469,17 +454,30 @@ export function selectTopPercentCandidatesBySurrogate(
 		return rightPeak - leftPeak;
 	});
 
-	const freeCount = orderedFreeIndexes.length;
-	const orderedSoloRows = orderedFreeIndexes.map(
-		(memberIndex) => soloTable[memberIndex] ?? [],
-	);
-	const suffixBest = buildFreeSuffixBest(
-		orderedSoloRows,
+	const specs: VariableMemberSpec[] = orderedIndexes.map((memberIndex) => {
+		const minPercent = basePercents[memberIndex];
+		const headroom = maxPercent - minPercent;
+		const maxAddUnits = Math.floor(headroom / stepPercent);
+		const maxRemAddUnits =
+			hasRemainder && headroom >= remainderPercent
+				? Math.floor((headroom - remainderPercent) / stepPercent)
+				: -1;
+		return {
+			memberIndex,
+			minPercent,
+			headroom,
+			maxAddUnits,
+			maxRemAddUnits,
+			soloRow: soloTable[memberIndex] ?? [],
+		};
+	});
+
+	const variableCount = specs.length;
+	const suffixBest = buildVariableSuffixBest(
+		specs,
 		baseUnits,
-		maxUnits,
 		remainderPercent,
 		stepPercent,
-		maxPercent,
 	);
 	const initialNeedRem = hasRemainder ? 1 : 0;
 	const initialBound = suffixBest[0][baseUnits][initialNeedRem];
@@ -487,18 +485,18 @@ export function selectTopPercentCandidatesBySurrogate(
 		return [];
 	}
 
-	// 自由メンバー（並び替え後 pos）が所属する排他グループの index
-	const memberToFreePos = new Map<number, number>();
-	orderedFreeIndexes.forEach((memberIndex, pos) => {
-		memberToFreePos.set(memberIndex, pos);
+	// 可変メンバー（並び替え後 pos）が所属する排他グループの index
+	const memberToPos = new Map<number, number>();
+	specs.forEach((spec, pos) => {
+		memberToPos.set(spec.memberIndex, pos);
 	});
 	const groupIndexesByPos: number[][] = Array.from(
-		{ length: freeCount },
+		{ length: variableCount },
 		() => [],
 	);
 	exclusiveGroups.forEach((group, groupIndex) => {
 		for (const memberIndex of group) {
-			const pos = memberToFreePos.get(memberIndex);
+			const pos = memberToPos.get(memberIndex);
 			if (pos !== undefined) {
 				groupIndexesByPos[pos].push(groupIndex);
 			}
@@ -514,7 +512,7 @@ export function selectTopPercentCandidatesBySurrogate(
 		needRemainder: initialNeedRem,
 		score: 0,
 		bound: initialBound,
-		assignedPercent: 0,
+		assignedAddPercent: 0,
 		parent: null,
 		groupUsed: hasActiveGroups
 			? Array.from({ length: activeGroupCount }, () => 0)
@@ -525,7 +523,8 @@ export function selectTopPercentCandidatesBySurrogate(
 		const percents = [...basePercents];
 		let cursor: SearchNode | null = goal;
 		while (cursor !== null && cursor.pos > 0) {
-			percents[orderedFreeIndexes[cursor.pos - 1]] = cursor.assignedPercent;
+			const spec = specs[cursor.pos - 1];
+			percents[spec.memberIndex] = spec.minPercent + cursor.assignedAddPercent;
 			cursor = cursor.parent;
 		}
 		return percents;
@@ -533,42 +532,41 @@ export function selectTopPercentCandidatesBySurrogate(
 
 	const tryPushChild = (
 		node: SearchNode,
-		units: number,
+		addUnits: number,
 		takeRemainder: boolean,
 	): void => {
 		const pos = node.pos;
-		const nextRemUnits = node.remainingUnits - units;
+		const spec = specs[pos];
+		const nextRemUnits = node.remainingUnits - addUnits;
 		const nextNeedRem = takeRemainder ? 0 : node.needRemainder;
 		const restBound = suffixBest[pos + 1][nextRemUnits][nextNeedRem];
 		if (restBound === Number.NEGATIVE_INFINITY) {
 			return;
 		}
-		const percent = takeRemainder
-			? units * stepPercent + remainderPercent
-			: units * stepPercent;
+		const addPercent = takeRemainder
+			? addUnits * stepPercent + remainderPercent
+			: addUnits * stepPercent;
 		let nextGroupUsed = node.groupUsed;
 		const posGroups = groupIndexesByPos[pos];
 		if (posGroups.length > 0 && node.groupUsed !== null) {
 			for (const groupIndex of posGroups) {
-				if (node.groupUsed[groupIndex] + percent > groupCaps[groupIndex]) {
+				if (node.groupUsed[groupIndex] + addPercent > groupCaps[groupIndex]) {
 					return;
 				}
 			}
-			if (percent > 0) {
+			if (addPercent > 0) {
 				nextGroupUsed = [...node.groupUsed];
 				for (const groupIndex of posGroups) {
-					nextGroupUsed[groupIndex] += percent;
+					nextGroupUsed[groupIndex] += addPercent;
 				}
 			}
 		}
-		const addedScore = takeRemainder
-			? interpolatedSoloScore(
-					orderedSoloRows[pos],
-					units,
-					remainderPercent,
-					stepPercent,
-				)
-			: (orderedSoloRows[pos][units] ?? 0);
+		const finalPercent = spec.minPercent + addPercent;
+		const addedScore = interpolatedSoloScoreForPercent(
+			spec.soloRow,
+			finalPercent,
+			stepPercent,
+		);
 		const nextScore = node.score + addedScore;
 		heap.push({
 			pos: pos + 1,
@@ -576,7 +574,7 @@ export function selectTopPercentCandidatesBySurrogate(
 			needRemainder: nextNeedRem,
 			score: nextScore,
 			bound: nextScore + restBound,
-			assignedPercent: percent,
+			assignedAddPercent: addPercent,
 			parent: node,
 			groupUsed: nextGroupUsed,
 		});
@@ -588,28 +586,29 @@ export function selectTopPercentCandidatesBySurrogate(
 		if (!node) {
 			break;
 		}
-		if (node.pos === freeCount) {
+		if (node.pos === variableCount) {
 			results.push(reconstruct(node));
 			continue;
 		}
-		if (node.pos === freeCount - 1) {
-			// 最後の自由メンバーは残り単位数と端数が一意に決まる
-			const units = node.remainingUnits;
+		const spec = specs[node.pos];
+		if (node.pos === variableCount - 1) {
+			// 最後の可変メンバーは残り単位数と端数が一意に決まる
+			const addUnits = node.remainingUnits;
 			const takeRem = node.needRemainder === 1;
-			const unitCap = takeRem ? maxRemainderUnits : maxUnits;
-			if (units <= unitCap) {
-				tryPushChild(node, units, takeRem);
+			const unitCap = takeRem ? spec.maxRemAddUnits : spec.maxAddUnits;
+			if (unitCap >= 0 && addUnits <= unitCap) {
+				tryPushChild(node, addUnits, takeRem);
 			}
 			continue;
 		}
-		const unitLimit = Math.min(maxUnits, node.remainingUnits);
-		for (let units = unitLimit; units >= 0; units--) {
-			tryPushChild(node, units, false);
+		const unitLimit = Math.min(spec.maxAddUnits, node.remainingUnits);
+		for (let addUnits = unitLimit; addUnits >= 0; addUnits--) {
+			tryPushChild(node, addUnits, false);
 		}
-		if (node.needRemainder === 1) {
-			const remUnitLimit = Math.min(maxRemainderUnits, node.remainingUnits);
-			for (let units = remUnitLimit; units >= 0; units--) {
-				tryPushChild(node, units, true);
+		if (node.needRemainder === 1 && spec.maxRemAddUnits >= 0) {
+			const remUnitLimit = Math.min(spec.maxRemAddUnits, node.remainingUnits);
+			for (let addUnits = remUnitLimit; addUnits >= 0; addUnits--) {
+				tryPushChild(node, addUnits, true);
 			}
 		}
 	}
@@ -631,7 +630,7 @@ export function selectTopCandidatesBySurrogate(
 	return selectTopPercentCandidatesBySurrogate(
 		soloTable,
 		limit,
-		Array.from({ length: soloTable.length }, () => null),
+		Array.from({ length: soloTable.length }, () => 0),
 		totalUnits,
 		1,
 		maxUnits,
@@ -640,7 +639,7 @@ export function selectTopCandidatesBySurrogate(
 }
 
 /**
- * 局所探索の近傍（単位数配列向け、固定メンバーなし）。
+ * 局所探索の近傍（単位数配列向け、下限なし）。
  * - メンバー i の 1 単位をメンバー j へ移す
  * - メンバー i と j の単位数を入れ替える
  * 同時に編成できない組（exclusiveGroups）の合計が maxUnits を超える近傍は除く。
@@ -652,7 +651,7 @@ export function generateNeighborUnits(
 ): number[][] {
 	return generateNeighborPercents(
 		units,
-		Array.from({ length: units.length }, () => null),
+		Array.from({ length: units.length }, () => 0),
 		1,
 		maxUnits,
 		exclusiveGroups,
@@ -660,26 +659,21 @@ export function generateNeighborUnits(
 }
 
 /**
- * 局所探索の近傍（起用率% 配列向け、固定メンバー対応）。
- * 固定メンバー（fixedPercents[i] !== null）は動かさず、自由メンバーだけで近傍を作る:
- * - 自由メンバー i から j へ stepPercent（20%）を移す
- * - 自由メンバー i と j の起用率を入れ替える
- * - 端数（stepPercent 未満の余り）を持つ自由メンバーがいる場合、その端数を別の自由メンバーへ移す
+ * 局所探索の近傍（起用率% 配列向け、下限固定対応）。
+ * 各メンバーの下限 minPercents[i] を下回らない範囲で近傍を作る:
+ * - メンバー i から j へ stepPercent（20%）を移す（i が下限を下回らず j が上限を超えない）
+ * - メンバー i と j の起用率を入れ替える（双方の下限を満たす場合のみ）
+ * - 下限超過分に端数（stepPercent 未満の余り）を持つメンバーから別のメンバーへ端数を移す
  * 同時に編成できない組（exclusiveGroups）の合計が maxPercent を超える近傍は除く。
  */
 export function generateNeighborPercents(
 	percents: QuickSimOptimizerPercents,
-	fixedPercents: readonly (number | null)[],
+	minPercents: readonly number[],
 	stepPercent: number = QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 	maxPercent: number = QUICK_SIM_MAX_USAGE_PERCENT,
 	exclusiveGroups: QuickSimOptimizerExclusiveGroups = [],
 ): number[][] {
-	const freeIndexes: number[] = [];
-	for (let index = 0; index < percents.length; index++) {
-		if ((fixedPercents[index] ?? null) === null) {
-			freeIndexes.push(index);
-		}
-	}
+	const count = percents.length;
 	const neighbors: number[][] = [];
 	const seen = new Set<string>([percentsKey(percents)]);
 	const offer = (candidate: number[]): void => {
@@ -694,31 +688,40 @@ export function generateNeighborPercents(
 		neighbors.push(candidate);
 	};
 
-	for (let leftPos = 0; leftPos < freeIndexes.length; leftPos++) {
-		const from = freeIndexes[leftPos];
+	for (let from = 0; from < count; from++) {
 		const fromPercent = percents[from];
-		const fromRemainder = fromPercent % stepPercent;
-		for (let rightPos = 0; rightPos < freeIndexes.length; rightPos++) {
-			if (leftPos === rightPos) {
+		const fromMin = minPercents[from] ?? 0;
+		const fromExcess = fromPercent - fromMin;
+		const fromRemainder = fromExcess > 0 ? fromExcess % stepPercent : 0;
+		for (let to = 0; to < count; to++) {
+			if (from === to) {
 				continue;
 			}
-			const to = freeIndexes[rightPos];
 			const toPercent = percents[to];
-			// 1 刻み移動
-			if (fromPercent >= stepPercent && toPercent + stepPercent <= maxPercent) {
+			const toMin = minPercents[to] ?? 0;
+			// 1 刻み移動（下限と上限を守る）
+			if (
+				fromPercent - stepPercent >= fromMin &&
+				toPercent + stepPercent <= maxPercent
+			) {
 				const moved = [...percents];
 				moved[from] = fromPercent - stepPercent;
 				moved[to] = toPercent + stepPercent;
 				offer(moved);
 			}
-			// 2 匹の起用率入れ替え
-			if (leftPos < rightPos && fromPercent !== toPercent) {
+			// 2 匹の起用率入れ替え（双方の下限を守る）
+			if (
+				from < to &&
+				fromPercent !== toPercent &&
+				toPercent >= fromMin &&
+				fromPercent >= toMin
+			) {
 				const swapped = [...percents];
 				swapped[from] = toPercent;
 				swapped[to] = fromPercent;
 				offer(swapped);
 			}
-			// 端数の移動（端数持ちメンバーから別の自由メンバーへ端数だけを移す）
+			// 端数の移動（下限超過分に端数を持つメンバーから別のメンバーへ端数だけを移す）
 			if (fromRemainder > 0 && toPercent + fromRemainder <= maxPercent) {
 				const shifted = [...percents];
 				shifted[from] = fromPercent - fromRemainder;

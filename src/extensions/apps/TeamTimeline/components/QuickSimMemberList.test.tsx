@@ -322,7 +322,7 @@ describe("QuickSimMemberList", () => {
 		expect(eeveeLock.getAttribute("aria-pressed")).toBe("true");
 		expect(
 			screen.getByTestId("quick-sim-usage-lock-note").textContent,
-		).toContain("最適化で起用率を固定");
+		).toContain("最適化でこの起用率以上にする");
 
 		fireEvent.click(pikaLock);
 		expect(onChange).toHaveBeenLastCalledWith([

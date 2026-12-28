@@ -426,9 +426,7 @@ export default function QuickSimOptimizerPanel({
 					usageMode: member.usageMode,
 					...(member.usageLocked === true
 						? {
-								fixedUsagePercent: clampQuickSimUsagePercent(
-									member.usagePercent,
-								),
+								minUsagePercent: clampQuickSimUsagePercent(member.usagePercent),
 							}
 						: {}),
 				},
@@ -440,9 +438,9 @@ export default function QuickSimOptimizerPanel({
 		let count = 0;
 		let totalPercent = 0;
 		for (const member of optimizerMembers) {
-			if (member.fixedUsagePercent !== undefined) {
+			if (member.minUsagePercent !== undefined) {
 				count += 1;
-				totalPercent += member.fixedUsagePercent;
+				totalPercent += member.minUsagePercent;
 			}
 		}
 		return {
@@ -521,34 +519,21 @@ export default function QuickSimOptimizerPanel({
 			if (usageError === "fixedUsageExceeded") {
 				return t(
 					"TeamTimeline.quick optimizer fixed usage exceeded",
-					"固定したメンバーの起用率合計が{{limit}}%を超えています。",
+					"下限固定したメンバーの起用率合計が{{limit}}%を超えています。",
 					{ limit: QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT },
 				);
 			}
 			if (usageError === "fixedExclusiveExceeded") {
 				return t(
 					"TeamTimeline.quick optimizer fixed exclusive exceeded",
-					"固定したとくべつなポケモンの起用率合計が{{max}}%を超えています。",
+					"下限固定したとくべつなポケモンの起用率合計が{{max}}%を超えています。",
 					{ max: QUICK_SIM_MAX_USAGE_PERCENT },
 				);
 			}
 			if (usageError === "noRemainingUsage") {
 				return t(
 					"TeamTimeline.quick optimizer no remaining usage",
-					"固定していないメンバーに配分する起用率の余地がありません。",
-				);
-			}
-			if (usageError === "insufficientFreeCapacity") {
-				return t(
-					"TeamTimeline.quick optimizer insufficient free capacity",
-					"固定していないメンバーだけでは合計{{limit}}%に届きません。",
-					{ limit: QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT },
-				);
-			}
-			if (usageError === "trivialAllocation") {
-				return t(
-					"TeamTimeline.quick optimizer trivial allocation",
-					"固定していないメンバーの起用率が1通りに決まるため、探索できません。",
+					"下限固定の合計が上限に達しており、探索する余地がありません。",
 				);
 			}
 		}
@@ -1239,7 +1224,7 @@ export default function QuickSimOptimizerPanel({
 					/>
 					{t(
 						"TeamTimeline.quick optimizer locked summary",
-						"起用率固定中: {{count}}匹（合計 {{fixed}}%・残り {{remaining}}% を探索）",
+						"下限固定中: {{count}}匹（最低合計 {{fixed}}%・残り {{remaining}}% を配分）",
 						{
 							count: lockedSummary.count,
 							fixed: lockedSummary.totalPercent,
@@ -1321,13 +1306,13 @@ export default function QuickSimOptimizerPanel({
 										result.value.members.map((member) => {
 											const item = box.getById(member.pokemonId);
 											const baseTitle = item?.filledNickname(t);
-											const isFixed = member.fixedUsagePercent !== undefined;
+											const isFixed = member.minUsagePercent !== undefined;
 											const title =
 												baseTitle && isFixed
 													? `${baseTitle} (${t(
 															"TeamTimeline.quick optimizer header fixed",
-															"固定: {{percent}}%",
-															{ percent: member.fixedUsagePercent },
+															"{{percent}}%以上",
+															{ percent: member.minUsagePercent },
 														)})`
 													: baseTitle;
 											return (

@@ -624,23 +624,25 @@ describe("runQuickSimOptimization", () => {
 		}
 	});
 
-	it("keeps fixed members locked (including non-20% values) and skips their solo evaluations", async () => {
+	it("enforces lower-bound locks (allowing values >= min) and skips solo evals for 100%-locked members", async () => {
 		const evaluator = new FakeEvaluator();
-		// 6匹中、メンバー0を 35% 固定、メンバー5を 100% 固定 → 残り 365% を自由4匹で探索する
-		const membersWithFixed: QuickSimOptimizerMember[] = MEMBERS.map(
+		// メンバー0（最強）を 40% 下限固定 → 40% 未満にはならず、最適解では 40% より大きい値（100%等）が選ばれる
+		// メンバー5（最弱）を 40% 下限固定 → 40% 未満にはならない
+		// メンバー4を 100% 下限固定 → 常に 100% で単体評価もスキップ
+		const membersWithMin: QuickSimOptimizerMember[] = MEMBERS.map(
 			(member, index) => {
-				if (index === 0) {
-					return { ...member, fixedUsagePercent: 35 };
+				if (index === 0 || index === 5) {
+					return { ...member, minUsagePercent: 40 };
 				}
-				if (index === 5) {
-					return { ...member, fixedUsagePercent: 100 };
+				if (index === 4) {
+					return { ...member, minUsagePercent: 100 };
 				}
 				return member;
 			},
 		);
 		const result = await runQuickSimOptimization({
-			members: membersWithFixed,
-			currentPercents: [35, 100, 100, 100, 65, 100],
+			members: membersWithMin,
+			currentPercents: [40, 100, 100, 100, 100, 60],
 			evaluator,
 			options: { excludeSleepSwaps: false },
 			baseSeed: 321,
@@ -648,21 +650,23 @@ describe("runQuickSimOptimization", () => {
 
 		expect(result.entries.length).toBeGreaterThan(0);
 		for (const entry of result.entries) {
-			expect(entry.percents[0]).toBe(35);
-			expect(entry.percents[5]).toBe(100);
+			expect(entry.percents[0]).toBeGreaterThanOrEqual(40);
+			expect(entry.percents[4]).toBe(100);
+			expect(entry.percents[5]).toBeGreaterThanOrEqual(40);
 			expect(entry.percents.reduce((sum, p) => sum + p, 0)).toBe(
 				QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT,
 			);
 		}
-		// 単体評価は自由メンバー (index 1..4 の4匹 × 5段階 = 20候補) のみ実行される
+		// 最強のメンバー0は 40% 固定ではなく 40% より大きい起用率が最適解に選ばれる
+		expect(result.entries[0].percents[0]).toBeGreaterThan(40);
+		// 100% 固定のメンバー4は単体評価スキップ、40% 下限のメンバー0・5は 20% の単体評価をスキップ
 		const soloCalls = evaluator.calls.filter(
 			(call) => call.options.disableCooking,
 		);
 		const soloCandidates = soloCalls.flatMap((call) => call.candidates);
-		expect(soloCandidates).toHaveLength(4 * 5);
-		for (const candidate of soloCandidates) {
-			expect(candidate[0]).toBe(0);
-			expect(candidate[5]).toBe(0);
-		}
+		expect(soloCandidates.some((c) => c[4] > 0)).toBe(false);
+		expect(soloCandidates.some((c) => c[0] === 20)).toBe(false);
+		expect(soloCandidates.some((c) => c[5] === 20)).toBe(false);
+		expect(soloCandidates.some((c) => c[0] === 40)).toBe(true);
 	});
 });

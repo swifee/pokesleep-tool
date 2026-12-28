@@ -302,47 +302,65 @@ describe("QuickSimOptimizerCandidates with 16 members and fixed percents", () =>
 		}
 	});
 
-	it("fixes selected members to exact percentages including non-20% multiples and matches brute force", () => {
-		// 7匹中、メンバー0を 35% 固定、メンバー6を 0% 固定、残り5匹で 465% (23*20 + 5%) を配分
-		const soloTable = buildConcaveSoloTable([1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4]);
-		const fixedPercents = [35, null, null, null, null, null, 0];
+	it("allows values at or above the minimum (e.g. 40% lock allows 40/60/80/100 and never below 40)", () => {
+		// メンバー5（最弱）を 40% 下限固定、メンバー0（最強）を 40% 下限固定
+		const soloTable = buildConcaveSoloTable([1, 0.9, 0.8, 0.7, 0.6, 0.2]);
+		const minPercents = [40, 0, 0, 0, 0, 40];
 		const selected = selectTopPercentCandidatesBySurrogate(
 			soloTable,
-			30,
-			fixedPercents,
+			50,
+			minPercents,
 		);
 		expect(selected.length).toBeGreaterThan(0);
 		for (const percents of selected) {
-			expect(percents[0]).toBe(35);
-			expect(percents[6]).toBe(0);
+			expect(percents[0]).toBeGreaterThanOrEqual(40);
+			expect(percents[5]).toBeGreaterThanOrEqual(40);
 			expect(percents.reduce((sum, p) => sum + p, 0)).toBe(500);
-			// 自由メンバーのうちちょうど 1 匹が 20% 刻み + 5% の端数を持つ
-			const free = [
-				percents[1],
-				percents[2],
-				percents[3],
-				percents[4],
-				percents[5],
-			];
-			expect(free.filter((p) => p % 20 === 5)).toHaveLength(1);
-			expect(free.filter((p) => p % 20 === 0)).toHaveLength(4);
 		}
-		// 先頭が代理スコア最大であることを確認
+		// 強いメンバー0は 40% だけでなく 60%・80%・100% も選ばれる
+		expect(selected.some((percents) => percents[0] === 100)).toBe(true);
+		expect(selected.some((percents) => percents[0] === 80)).toBe(true);
+		expect(selected.some((percents) => percents[5] === 40)).toBe(true);
+		// 最上位ではメンバー0が 100%・メンバー5が 40% 付近になる
+		expect(selected[0][0]).toBe(100);
 		const scores = selected.map((p) => surrogateScoreForPercents(soloTable, p));
 		for (let index = 1; index < scores.length; index++) {
 			expect(scores[index]).toBeLessThanOrEqual(scores[index - 1]);
 		}
 	});
 
-	it("enforces exclusive groups between fixed and free members in percent units", () => {
-		// メンバー0を 35% 固定、メンバー1は同じ排他グループ → メンバー1は最大 65% まで
-		const soloTable = buildConcaveSoloTable([1, 0.95, 0.8, 0.7, 0.6, 0.5]);
-		const fixedPercents = [35, null, null, null, null, null];
+	it("supports non-20% minimum percentages (e.g. 35%) and keeps total at 500%", () => {
+		// 7匹中、メンバー0を 35% 下限固定、メンバー6を 100% 下限固定
+		const soloTable = buildConcaveSoloTable([1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4]);
+		const minPercents = [35, 0, 0, 0, 0, 0, 100];
+		const selected = selectTopPercentCandidatesBySurrogate(
+			soloTable,
+			30,
+			minPercents,
+		);
+		expect(selected.length).toBeGreaterThan(0);
+		for (const percents of selected) {
+			expect(percents[0]).toBeGreaterThanOrEqual(35);
+			expect(percents[6]).toBe(100);
+			expect(percents.reduce((sum, p) => sum + p, 0)).toBe(500);
+		}
+		// 強いメンバー0は 35% + 60% + 5% = 100% まで選ばれる
+		expect(selected.some((percents) => percents[0] === 100)).toBe(true);
+		const scores = selected.map((p) => surrogateScoreForPercents(soloTable, p));
+		for (let index = 1; index < scores.length; index++) {
+			expect(scores[index]).toBeLessThanOrEqual(scores[index - 1]);
+		}
+	});
+
+	it("enforces exclusive groups with minimum percentages in percent units", () => {
+		// メンバー0を 35% 下限固定、メンバー1は同じ排他グループ → 合計 100% 以下かつメンバー0は 35% 以上
+		const soloTable = buildConcaveSoloTable([0.5, 0.95, 0.8, 0.7, 0.6, 0.5]);
+		const minPercents = [35, 0, 0, 0, 0, 0];
 		const exclusiveGroups = [[0, 1]];
 		const selected = selectTopPercentCandidatesBySurrogate(
 			soloTable,
 			50,
-			fixedPercents,
+			minPercents,
 			500,
 			20,
 			100,
@@ -350,40 +368,47 @@ describe("QuickSimOptimizerCandidates with 16 members and fixed percents", () =>
 		);
 		expect(selected.length).toBeGreaterThan(0);
 		for (const percents of selected) {
-			expect(percents[0]).toBe(35);
+			expect(percents[0]).toBeGreaterThanOrEqual(35);
 			expect(percents[1]).toBeLessThanOrEqual(65);
 			expect(isPercentsWithinExclusiveGroups(percents, exclusiveGroups)).toBe(
 				true,
 			);
 			expect(percents.reduce((sum, p) => sum + p, 0)).toBe(500);
 		}
-		// ちょうど 65% を取る候補も含まれる
 		expect(selected.some((percents) => percents[1] === 65)).toBe(true);
 	});
 
-	it("generates neighbors without moving fixed members and supports shifting remainder", () => {
-		const fixedPercents = [50, null, null, null, null, null];
-		const start = [50, 100, 100, 100, 90, 60];
-		const neighbors = generateNeighborPercents(start, fixedPercents);
+	it("generates neighbors respecting lower bounds while allowing increases above the minimum", () => {
+		// メンバー0は 40% 下限固定（現在 40%）、メンバー1は 40% 下限固定（現在 60%）
+		const minPercents = [40, 40, 0, 0, 0, 0];
+		const start = [40, 60, 100, 100, 100, 100];
+		const neighbors = generateNeighborPercents(start, minPercents);
 		const keys = neighbors.map(percentsKey);
 		expect(new Set(keys).size).toBe(keys.length);
 		for (const candidate of neighbors) {
-			expect(candidate[0]).toBe(50);
+			expect(candidate[0]).toBeGreaterThanOrEqual(40);
+			expect(candidate[1]).toBeGreaterThanOrEqual(40);
 			expect(candidate.reduce((sum, p) => sum + p, 0)).toBe(500);
 		}
-		// 端数 10% を 90% -> 60% へ移す近傍 [50, 100, 100, 100, 80, 70] を含む
-		expect(keys).toContain("50,100,100,100,80,70");
-		// 入れ替え [50, 100, 100, 100, 60, 90] を含む
-		expect(keys).toContain("50,100,100,100,60,90");
-		// 1刻み移動 [50, 100, 100, 80, 90, 80] を含む
-		expect(keys).toContain("50,100,100,80,90,80");
+		// メンバー0 (40%) を 20% へ下げる近傍は作られない
+		expect(neighbors.some((c) => c[0] < 40)).toBe(false);
+		// メンバー0 (40%) を 60% へ上げる近傍・メンバー1 (60%) を 40% へ下げる近傍は作られる
+		expect(keys).toContain("60,40,100,100,100,100");
+		expect(keys).toContain("60,60,80,100,100,100");
+		expect(keys).toContain("40,80,80,100,100,100");
+		// 端数移動の検証: 下限 50% のメンバー0が現在 60%（超過端数10%）のとき他メンバーへ 10% 移せる
+		const remNeighbors = generateNeighborPercents(
+			[60, 100, 100, 100, 80, 60],
+			[50, 0, 0, 0, 0, 0],
+		);
+		expect(remNeighbors.map(percentsKey)).toContain("50,100,100,100,90,60");
 	});
 
-	it("validates member count and fixed usage constraints", () => {
-		const mk = (fixed?: number) => ({
+	it("validates member count and minimum usage constraints", () => {
+		const mk = (min?: number) => ({
 			pokemonId: 1,
 			usageMode: "even" as const,
-			...(fixed !== undefined ? { fixedUsagePercent: fixed } : {}),
+			...(min !== undefined ? { minUsagePercent: min } : {}),
 		});
 		expect(
 			validateQuickSimOptimizerUsageConstraints(
@@ -400,18 +425,29 @@ describe("QuickSimOptimizerCandidates with 16 members and fixed percents", () =>
 				Array.from({ length: 17 }, () => mk()),
 			),
 		).toBe("memberCount");
-		// 4匹100%固定 + 2匹自由 (計6匹、残り100%を2匹で探索) は有効
+		// 4匹100%固定 + 1匹40%下限固定 + 1匹未固定 は有効
 		expect(
 			validateQuickSimOptimizerUsageConstraints([
 				mk(100),
 				mk(100),
 				mk(100),
 				mk(100),
+				mk(40),
+				mk(),
+			]),
+		).toBeNull();
+		// 0% 下限固定は 0% 以上なので 6 匹あれば有効
+		expect(
+			validateQuickSimOptimizerUsageConstraints([
+				mk(0),
+				mk(),
+				mk(),
+				mk(),
 				mk(),
 				mk(),
 			]),
 		).toBeNull();
-		// 固定合計が 500% 超過
+		// 下限合計が 500% 超過
 		expect(
 			validateQuickSimOptimizerUsageConstraints([
 				mk(100),
@@ -422,14 +458,14 @@ describe("QuickSimOptimizerCandidates with 16 members and fixed percents", () =>
 				mk(20),
 			]),
 		).toBe("fixedUsageExceeded");
-		// 固定したとくべつなポケモン同士が 100% 超過
+		// 下限固定したとくべつなポケモン同士が 100% 超過
 		expect(
 			validateQuickSimOptimizerUsageConstraints(
 				[mk(60), mk(60), mk(), mk(), mk(), mk()],
 				[[0, 1]],
 			),
 		).toBe("fixedExclusiveExceeded");
-		// 残り枠が 0
+		// 下限合計がちょうど 500%（残り枠 0）
 		expect(
 			validateQuickSimOptimizerUsageConstraints([
 				mk(100),
@@ -440,27 +476,5 @@ describe("QuickSimOptimizerCandidates with 16 members and fixed percents", () =>
 				mk(),
 			]),
 		).toBe("noRemainingUsage");
-		// 自由メンバーが 100% でも 500% に届かない (0%固定が2匹、自由4匹)
-		expect(
-			validateQuickSimOptimizerUsageConstraints([
-				mk(0),
-				mk(0),
-				mk(),
-				mk(),
-				mk(),
-				mk(),
-			]),
-		).toBe("insufficientFreeCapacity");
-		// 自由メンバー全員 100% で1通りに確定 (0%固定1匹、自由5匹)
-		expect(
-			validateQuickSimOptimizerUsageConstraints([
-				mk(0),
-				mk(),
-				mk(),
-				mk(),
-				mk(),
-				mk(),
-			]),
-		).toBe("trivialAllocation");
 	});
 });

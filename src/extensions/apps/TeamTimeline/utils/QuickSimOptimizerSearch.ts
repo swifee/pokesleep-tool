@@ -215,8 +215,8 @@ class SearchSession {
 	readonly controller: SearchController;
 	readonly target: QuickSimOptimizerTarget;
 	readonly objective: QuickSimOptimizerObjective;
-	/** メンバー順の固定起用率（%）。未固定のメンバーは null */
-	readonly fixedPercents: readonly (number | null)[];
+	/** メンバー順の下限起用率（%）。未固定のメンバーは 0 */
+	readonly minPercents: readonly number[];
 
 	constructor(private readonly input: QuickSimOptimizationInput) {
 		this.options = {
@@ -226,10 +226,10 @@ class SearchSession {
 		this.controller = new SearchController(input);
 		this.target = input.target ?? DEFAULT_QUICK_SIM_OPTIMIZER_TARGET;
 		this.objective = input.objective ?? DEFAULT_QUICK_SIM_OPTIMIZER_OBJECTIVE;
-		this.fixedPercents = input.members.map((member) =>
-			member.fixedUsagePercent === undefined
-				? null
-				: clampQuickSimUsagePercent(member.fixedUsagePercent),
+		this.minPercents = input.members.map((member) =>
+			member.minUsagePercent === undefined
+				? 0
+				: clampQuickSimUsagePercent(member.minUsagePercent),
 		);
 	}
 
@@ -611,7 +611,7 @@ class SearchSession {
 	}
 }
 
-/** 1. 単体 EP 表（料理なし）。固定メンバーは評価不要で 0 行、除外や失敗は 0 とみなす */
+/** 1. 単体 EP 表（料理なし）。100% 下限固定メンバーは評価不要で 0 行、除外や失敗は 0 とみなす */
 async function buildSoloTable(
 	session: SearchSession,
 	soloTrials: number,
@@ -620,14 +620,24 @@ async function buildSoloTable(
 	const soloRecords: (CandidateRecord | null)[][] = [];
 	const flat: CandidateRecord[] = [];
 	for (let memberIndex = 0; memberIndex < memberCount; memberIndex++) {
-		if (session.fixedPercents[memberIndex] !== null) {
+		const minPercent = session.minPercents[memberIndex] ?? 0;
+		if (minPercent >= QUICK_SIM_MAX_USAGE_PERCENT) {
 			soloRecords.push(
 				Array.from({ length: QUICK_SIM_OPTIMIZER_MAX_UNITS }, () => null),
 			);
 			continue;
 		}
+		// 下限の線形補間に必要な単位数（floor(min / step)）から上限まで評価する
+		const startUnit = Math.max(
+			1,
+			Math.floor(minPercent / QUICK_SIM_OPTIMIZER_STEP_PERCENT),
+		);
 		const row: (CandidateRecord | null)[] = [];
 		for (let units = 1; units <= QUICK_SIM_OPTIMIZER_MAX_UNITS; units++) {
+			if (units < startUnit) {
+				row.push(null);
+				continue;
+			}
 			const record = session.getRecord(
 				unitsToPercents(buildSoloUnits(memberCount, memberIndex, units)),
 			);
@@ -757,7 +767,7 @@ async function runScreeningAndRacing(
 		selectTopPercentCandidatesBySurrogate(
 			soloTable,
 			limit,
-			session.fixedPercents,
+			session.minPercents,
 			QUICK_SIM_TOTAL_USAGE_LIMIT_PERCENT,
 			QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 			QUICK_SIM_MAX_USAGE_PERCENT,
@@ -838,7 +848,7 @@ async function runLocalSearch(
 		const range = iterationRanges[iteration];
 		const neighbors = generateNeighborPercents(
 			current.percents,
-			session.fixedPercents,
+			session.minPercents,
 			QUICK_SIM_OPTIMIZER_STEP_PERCENT,
 			QUICK_SIM_MAX_USAGE_PERCENT,
 			session.exclusiveGroups,
